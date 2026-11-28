@@ -981,6 +981,10 @@ const escrowFor = characterId => escrowByOwner.get(Number(characterId)) || 0;
 // member's stay and a candidate's join (PartyStay), on this worker's NPC offers.
 const bridgeReason = state => GearAcquisitionPlanner.equipmentBridgeReason(state, {
     ...planningNpcCatalog.plannerOptions, buyOrderEscrow: escrowFor(state.characterId) });
+// Living Bots: a funded piece of its grade above what it wears, its build's focus: a member's
+// shopping trip (GearUpgradeTrip), on the same offers.
+const upgradeReason = state => require('../AI/GearUpgradeTrip').reason(state, {
+    ...planningNpcCatalog.plannerOptions, buyOrderEscrow: escrowFor(state.characterId) });
 // A near bot's post (BotLifeState.notifyNearFacts) against the row before
 // it, on the posted row before it is stored: the raises main named and
 // detected (once per raise). The decision is then taken on this row (mode near).
@@ -1839,6 +1843,7 @@ function startKernel(config = {}) {
         raidRow: id => tables.rows('raids').get(id) || null,
         spotOf: standingSpot,
         equipmentBridgeReason: bridgeReason,
+        equipmentUpgradeReason: upgradeReason,
         partyArrival,
         // A party member's stay (PartyStay): its held solo answer at the inputs now
         // against its share of its party's hunt in hours to its next level (both one

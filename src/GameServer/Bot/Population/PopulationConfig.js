@@ -69,6 +69,9 @@ const DEFAULTS = {
     // Stronger ground at forming: a roster refused on its asker's spot is judged again where a
     // party of its level can hunt (up to its party window above) and forms there when it pays.
     partyStrongerGround: true,
+    // Gear upgrade trips (Bot/AI/GearUpgradeTrip): a party member goes to town for a funded piece
+    // of its grade above what it wears (its place kept in an ordinary hunt).
+    gearUpgradeTrips: true,
     // Party mix lessons (Population/PartyMixLessons): bots learn which class mix earns most at a
     // spot and level, recruit by it, and try another mix one choice in partyMixExplore.
     partyMixLessons: true,

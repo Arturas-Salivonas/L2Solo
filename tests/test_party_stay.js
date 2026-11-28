@@ -183,6 +183,14 @@ async function step(members, extra = {}, { round = () => ({}), project = state =
         const raid = await step([member(1), member(2, { stats: full }), member(3)], { stats: { objective: { sourceKind: 'raid' } } });
         assert.deepStrictEqual(raid.party.memberIds, [1, 3], 'a raid keeps its own rule: the member leaves');
     } finally { Disposition.inventoryCleanupNeed = () => null; Disposition.cleanupCounted = cleanupCounted; }
+    // Living Bots: a member holding a funded grade upgrade (GearUpgradeTrip) takes a trip at the
+    // party step though no situation woke its stay; with none it stays.
+    const upgradeOf = state => (Number(state.characterId) === 3 ? 'gear_grade_upgrade' : null);
+    const shopping = await step([member(1), member(2), member(3)], {}, { options: { equipmentUpgradeReason: upgradeOf } });
+    assert.deepStrictEqual(shopping.stayTrips, [{ characterId: 3, reason: 'gear_grade_upgrade' }], 'it goes to buy, its place kept');
+    assert.deepStrictEqual(shopping.party.memberIds, [1, 2, 3]);
+    const none = await step([member(1), member(2), member(3)], {}, { options: { equipmentUpgradeReason: () => null } });
+    assert.deepStrictEqual(none.stayTrips || [], [], 'no funded upgrade: no trip');
     // A required party's re-plan (the worker's, at its step): each changed plan rides its
     // member's own commit, the member whose need ended holds that fact and its stay woken
     // there; the party's objective follows the plans of the members who still need it,
