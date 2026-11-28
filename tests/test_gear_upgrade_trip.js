@@ -32,11 +32,12 @@ try {
     assert.strictEqual(Trip.reason(mage(staff)), null, 'switched off');
     invoke('GameServer/Bot/Population/PopulationConfig').gearUpgradeTrips = true;
 
-    // The stay: an ordinary hunt's member takes a trip (its place kept); a clan duty's leaves to buy.
+    // The stay: an ordinary hunt's member takes a trip (its place kept); a clan duty's stays on the duty.
     const member = { characterId: 77, level: 21, vitals: { hp: 100 }, activity: 'grouped', stats: {} };
     const upgradeReason = () => Trip.REASON;
     assert.deepStrictEqual(Stay.decide(member, { upgradeReason }), { answer: 'trip', reason: Trip.REASON });
-    assert.deepStrictEqual(Stay.decide(member, { upgradeReason, clanDuty: true }), { answer: 'leave', reason: Trip.REASON });
+    assert.deepStrictEqual(Stay.decide(member, { upgradeReason, clanDuty: true }), { answer: 'stay', reason: 'stay' },
+        'a clan duty is not left for a purchase');
     assert.deepStrictEqual(Stay.decide(member, {}), { answer: 'stay', reason: 'stay' }, 'no upgrade: it stays');
 } finally { Planner.fundedMarketPlanForTarget = real; }
 console.log('Gear upgrade trip checks passed');

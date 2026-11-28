@@ -34,9 +34,10 @@ function decide(member, reads = {}) {
     const bag = MarketBreak.bagNeed(member, reads.now);
     if (bag && (!reads.clanDuty || FLOOR.has(bag.reason))) return { answer: 'trip', reason: 'bag_full' };
     // Living Bots: a funded piece of its grade above what it wears (its build's focus, GearUpgradeTrip):
-    // a shopping trip, its place kept in an ordinary hunt; a clan duty's member leaves to buy it.
-    const upgrade = reads.upgradeReason?.(member);
-    if (upgrade) return { answer: reads.clanDuty ? 'leave' : 'trip', reason: upgrade };
+    // a shopping trip, its place kept in an ordinary hunt. A clan duty's member stays on the duty
+    // and buys it after: the purchase is no floor need, and a raid party is not left for it.
+    const upgrade = !reads.clanDuty && reads.upgradeReason?.(member);
+    if (upgrade) return { answer: 'trip', reason: upgrade };
     // A new grade (or any other wake): the held solo answer against its party share.
     if (reads.soloSooner?.()) return { answer: 'leave', reason: 'solo_sooner' };
     return STAY;
