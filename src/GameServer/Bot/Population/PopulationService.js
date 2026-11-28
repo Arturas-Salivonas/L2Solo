@@ -351,22 +351,27 @@ async function jointPartyGoals(party, members, timestamp, options = {}) {
 async function applyPartyStayTrips(party, trips = [], timestamp = Date.now()) {
     party = BackgroundPartyState.find(party?.partyId) || party;
     const departed = [];
-    for (const { characterId } of trips) {
+    for (const { characterId, reason } of trips) {
         if (party?.status !== 'active') break;
         const member = LifeState.cachedState(characterId);
         if (!member || member.phase !== 'cold' || DecisionSections.partyIdOf(member) !== String(party.partyId)) continue;
-        const need = PartyMarketBreak.bagNeed(member, timestamp);
-        const goal = PartyMarketBreak.goal(party, member, timestamp, need);
+        // Living Bots: a grade upgrade's trip buys its build's held purchase (NeedsEvaluator's goal).
+        const upgrade = reason === require('../AI/GearUpgradeTrip').REASON;
+        const need = upgrade ? { reason } : PartyMarketBreak.bagNeed(member, timestamp);
+        const goal = upgrade ? upgradeGoal(member, timestamp) : PartyMarketBreak.goal(party, member, timestamp, need);
         const travel = goal && GoalExecutor.beginMarketTravel(member, goal, timestamp);
         const departure = travel && PartyMarketBreak.departure(party, member, travel, timestamp, need);
         // An ordinary hunt's member whose bag trip cannot start leaves, as it did before the
         // party waited for it: its own build takes the bag to town (a full bag never sits
         // in a party that cannot let it go).
         const ordinary = !departure && !!need && PartyMarketBreak.ordinaryTrip(party);
-        if (!departure && !ordinary) { Situations.note('party:stay_trip:refused'); continue; }
-        if (ordinary) Situations.note('party:stay_trip:left');
+        // A grade upgrade's trip that cannot start leaves too, as a funded bridge does: its own
+        // build buys the piece solo.
+        if (!departure && !ordinary && !upgrade) { Situations.note('party:stay_trip:refused'); continue; }
+        if (!departure) Situations.note(upgrade ? 'party:stay_trip:upgrade_left' : 'party:stay_trip:left');
+        else if (upgrade) Situations.note('party:stay_trip:upgrade');
         const left = departure ? await LifeState.leaveParty(departure, 'market_break', { ownerHandoff: true })
-            : await LifeState.leaveParty(member, 'bag_full', { ownerHandoff: true });
+            : await LifeState.leaveParty(member, upgrade ? reason : 'bag_full', { ownerHandoff: true });
         if (!left) continue;
         departed.push(left);
         party = BackgroundPartyState.find(party.partyId) || party;
@@ -382,6 +387,17 @@ async function applyPartyStayTrips(party, trips = [], timestamp = Date.now()) {
         party = await BackgroundPartyState.createOrUpdate(nextParty) || party;
     }
     return { party, departed, dissolved: false };
+}
+
+// The purchase a member's grade-upgrade trip makes: its build's held goal, a market buy of gear.
+function upgradeGoal(member, timestamp) {
+    try {
+        const goal = invoke('GameServer/Bot/Goals/NeedsEvaluator').goal(member, { now: timestamp });
+        return goal?.type === 'upgrade_gear' ? goal : null;
+    } catch (error) {
+        FailureLog.note('party.upgrade_goal', error);
+        return null;
+    }
 }
 
 async function resumePartyMarketBreak(state, timestamp) {

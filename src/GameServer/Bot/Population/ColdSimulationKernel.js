@@ -735,6 +735,9 @@ class ColdSimulationKernel {
         this.planLifecycle = typeof options.planLifecycle === 'function' ? options.planLifecycle : null;
         this.equipmentBridgeReason = typeof options.equipmentBridgeReason === 'function'
             ? options.equipmentBridgeReason : null;
+        // Living Bots: a member's funded grade upgrade (GearUpgradeTrip.reason): a shopping trip.
+        this.equipmentUpgradeReason = typeof options.equipmentUpgradeReason === 'function'
+            ? options.equipmentUpgradeReason : null;
         this.projectResolve = typeof options.projectResolve === 'function' ? options.projectResolve : null;
         // A hunting solo step's window (ColdSoloWindow), the worker's:
         // { projectRound(state, result, timestamp, plan, writtenAt),
@@ -1979,11 +1982,15 @@ class ColdSimulationKernel {
             }
             const record = this.states.get(id), seq = Number(stats.situationSeq) || 0;
             const woken = Situations.woken(stats, 'party_stay');
-            if (record?.stayHeld && !(absent && woken && record.stayHeld.partyId === String(party.partyId))) record.stayHeld = null;
-            if (decides && woken && record?.stayHeld?.seq !== seq) {
+            // Living Bots: a member holding a funded grade upgrade decides at the step even with no
+            // situation raised: its money and focus were there before it joined, and no wake comes.
+            const upgrade = decides && !woken && this.equipmentUpgradeReason ? this.equipmentUpgradeReason(member) : null;
+            if (record?.stayHeld && !(absent && (woken || upgrade) && record.stayHeld.partyId === String(party.partyId))) record.stayHeld = null;
+            if (decides && (woken || upgrade) && record?.stayHeld?.seq !== seq) {
                 const { answer, reason } = Stay.decide(member, { now: timestamp, outleveled: !!outleveled, clanDuty: duty,
                     requiredObjective: required,
                     bridgeReason: this.equipmentBridgeReason,
+                    upgradeReason: upgrade ? () => upgrade : this.equipmentUpgradeReason,
                     soloSooner: () => !!this.soloSooner?.({ member, party, members: run.members, timestamp, shares }) });
                 if (answer === 'trip' && ticket && (absent || trips.length)) {
                     if (!record?.stayHeld) Situations.note('party:stay_trip:held');

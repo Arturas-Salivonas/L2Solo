@@ -33,6 +33,10 @@ function decide(member, reads = {}) {
     // The bag fact that woke it (bag_full): at its floor, or a cleanup count.
     const bag = MarketBreak.bagNeed(member, reads.now);
     if (bag && (!reads.clanDuty || FLOOR.has(bag.reason))) return { answer: 'trip', reason: 'bag_full' };
+    // Living Bots: a funded piece of its grade above what it wears (its build's focus, GearUpgradeTrip):
+    // a shopping trip, its place kept in an ordinary hunt; a clan duty's member leaves to buy it.
+    const upgrade = reads.upgradeReason?.(member);
+    if (upgrade) return { answer: reads.clanDuty ? 'leave' : 'trip', reason: upgrade };
     // A new grade (or any other wake): the held solo answer against its party share.
     if (reads.soloSooner?.()) return { answer: 'leave', reason: 'solo_sooner' };
     return STAY;
