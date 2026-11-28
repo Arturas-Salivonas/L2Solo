@@ -84,6 +84,8 @@ function slotsClash(a, b) {
 // from the one it goes to (design rules, Agenda). A bound on one plan's rows: its end is
 // a review.
 const AGENDA_STEPS = 8;
+// Living Bots: the value of a money leaf with no shortfall (the hunt while a seller is awaited): last of all.
+const WAIT_VALUE_HOURS = 1e-6;
 function agendaOf(rows, activity, order) {
     const items = new Set([activity.itemId]), slots = new Set([goalSlot(activity)]);
     slots.delete(0);
@@ -962,10 +964,13 @@ class WishNetwork {
             const shortfall = Math.max(0, unfunded.price - available);
             // A missing seller is not a cash deficit. With its price already
             // covered, earning more cannot advance this acquisition.
-            // Living Bots: for any root, not only a personal acquisition: a gear piece nobody sells
-            // (Salamander Skin Mail, craft or drop only) took a bot holding 10kk hunting for money at
-            // a one-minute effort and the piece's whole value, over the funded pieces it could buy.
-            if (!shortfall) continue;
+            if (!shortfall && byKey.get(unfunded.key)?.personalAcquisition) continue;
+            // Living Bots: with no shortfall the leaf is only the hunt while a seller is awaited (the
+            // bot's voluntary step when nothing else is), worth next to nothing: a gear piece nobody
+            // sells (Salamander Skin Mail, craft or drop only) took a bot holding 10kk hunting for
+            // money at a one-minute effort and the piece's whole value, over the funded pieces it
+            // could buy.
+            const waitValue = shortfall > 0 ? unfunded.valueHours : Math.min(nonnegative(unfunded.valueHours), WAIT_VALUE_HOURS);
             const key = `money:${unfunded.key}:${path.activity}:${path.object || ''}`;
             // A bag can pay part of this gap once. It does not establish an
             // hourly income or promise the entire purchase after more time.
@@ -986,7 +991,7 @@ class WishNetwork {
             const effort = Math.max(unfunded.progressionPriority && !fundable(unfunded) ? 1 / 60 : 0, shortfall / income) + nonnegative(path.costHours)
                 + nonnegative(path.riskHours) * nonnegative(riskWeight);
             leaves.set(key, { ...path, key, nodeKey: unfunded.key, funding: true,
-                rootKey: unfunded.key, price: 0, effort, valueHours: unfunded.valueHours, shortfall });
+                rootKey: unfunded.key, price: 0, effort, valueHours: waitValue, shortfall });
         }
         // Only funded wishes with their own money-packet row can be paid by
         // every itemId spend site; the merged tail stays protected but waits.
