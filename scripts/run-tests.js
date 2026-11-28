@@ -343,6 +343,7 @@ const tests = [
     'tests/test_party_mix_lessons.js',
     'tests/test_living_party_stronger.js',
     'tests/test_gear_upgrade_trip.js',
+    'tests/test_weapon_seat.js',
     'tests/test_bot_movement_goal.js',
     'tests/test_town_transit_policy.js',
     'tests/test_town_navigation.js',
