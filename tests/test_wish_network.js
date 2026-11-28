@@ -192,7 +192,10 @@ assert.equal(overpriced.moneyPrice, .001);
 // Living Bots: money is worth less to a bot that holds plenty of it. Up to a day of income in
 // the bag the floor is 1 / hourAdena; a fortune (1e8 on 1000 an hour) lowers it to its minimum
 // share, so the rich bot buys what a poor one would call too dear.
-const wealthy = network.build({ ...input, inputKey: 'wealthy-hour', wallet: 1e8, hourAdena: 1000 });
+const wealthy = network.build({ ...input, characterId: 1, inputKey: 'wealthy-hour', wallet: 1e8, hourAdena: 1000 });
+// A clan's treasury (no character) keeps the full floor: a large purse alone buys nothing dear.
+assert.equal(network.build({ ...input, actorKey: 'clan:9', inputKey: 'wealthy-clan', wallet: 1e8, hourAdena: 1000 }).moneyPrice, .001,
+    'a clan treasury keeps the full floor');
 assert.equal(wealthy.hourAdena, 1000);
 assert.ok(Math.abs(wealthy.moneyPrice - WishNetworkModule.WEALTH_MIN_FACTOR / 1000) < 1e-12, 'a fortune: the floor at its minimum share');
 const saver = network.build({ ...input, inputKey: 'saver-hour', wallet: 20000, hourAdena: 1000 });

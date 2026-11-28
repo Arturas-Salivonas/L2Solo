@@ -184,7 +184,12 @@ async function run() {
         const row = Table.value(earning.spotId, 'dps', state.level, true);
         assert(Math.abs(context.hourAdena - Hunt.netIncome(row, Hunt.consumablePrices(state))) < 1,
             'the hunting hour deducts paid shots and healing');
-        assert(context.moneyPrice >= 1 / context.hourAdena);
+        // Living Bots: the money price stands at the wallet's own floor (WishNetwork.wealthFloor):
+        // the full 1 / hourAdena while the bot holds a day of its income or less, lower for a fortune.
+        const floor = invoke('GameServer/Bot/Economy/WishNetwork').wealthFloor(context.hourAdena, wallet);
+        assert(context.moneyPrice >= floor * (1 - 1e-9), `money price at its wallet's floor (${wallet})`);
+        if (wallet <= 24 * context.hourAdena) assert(context.moneyPrice >= 1 / context.hourAdena);
+        else assert(floor < 1 / context.hourAdena, 'a fortune lowers the floor');
         assert(Profit.margin({ productCount: 100, successRate: 100, mpCost: 5 }, 10, 500,
             { ...context, mpPerHour: 1000 }));
     }
@@ -666,7 +671,9 @@ async function run() {
     console.log('PASS contextual gear projection / own observation / unchanged tendency roll');
     const rich = { ...base, phase: 'hot', adena: 1e12 };
     const richContext = Economy.forState(rich);
-    assert.equal(richContext.moneyPrice, 1 / richContext.hourAdena);
+    // Living Bots: a fortune's money price is the floor's minimum share (WishNetwork.wealthFloor).
+    assert(Math.abs(richContext.moneyPrice - invoke('GameServer/Bot/Economy/WishNetwork').WEALTH_MIN_FACTOR / richContext.hourAdena)
+        < 1e-12, 'money is worth less to a bot holding a fortune');
     const PriceDecision = invoke('GameServer/Bot/Economy/PriceDecision');
     assert(richContext.network.gap && !richContext.network.gap.funded
         && richContext.network.gap.price < rich.adena,
