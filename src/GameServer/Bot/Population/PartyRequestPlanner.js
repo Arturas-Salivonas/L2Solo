@@ -366,6 +366,7 @@ function traceCommitted(previous, next) {
 
 module.exports = {
     listenKey,
+    higherGround,
     NO_SOLO_GROUND,
     PARTY_PROGRESS,
     supportWithoutGround,
