@@ -167,6 +167,8 @@ function partyRoute(state, hour, spot, values) {
 // deaths take over as its hours grow (all of it from LESSON_FULL_HOURS). Income stays the
 // forecast's: the lesson's Adena counts no drops.
 const LESSON_FULL_HOURS = 4;
+// The levels of strength a party's support lends a member on ground it could not hunt alone (prepare).
+const SUPPORT_HEALER = 3, SUPPORT_BUFFER = 1, SUPPORT_MAX = 4;
 function roleOf(member) {
     if (member?.party?.role || member?.stats?.role) return invoke('GameServer/Bot/Population/BackgroundPartyComposition').roleForState(member);
     return Roles.isHealer(member) ? 'healer' : 'dps'; // a reference partner (partnerFor) holds no role
@@ -296,13 +298,25 @@ function prepare(members, { objective, party, spots, timestamp } = {}) {
     // level without shots (a melee blow fires no spiritshot). Our choice: the table
     // simulates no party kit; a C4 starter mystic hunts its home field in a party. Temporary: until
     // the tables carry a party-role row (a mystic priced at a fighter's blow overstates the party's kills).
-    const lines = members.map(member => {
+    // Living Bots: a member its party supports fights mobs its solo kit could not (the table's
+    // row: none on ground below its gate, SpotValueTable.combat): a healer keeps it alive, a
+    // buffer adds its strength. Such a member is priced at the row of the bot SUPPORT_LEVELS
+    // stronger (a healer of the others +3, a buffer +1, at most +4): its kill time and costs
+    // there; the exp and the loot are the party's own split below, and a healed member's deaths
+    // stay none. Our choice, no C4 source: the uplift a support lends in levels.
+    const support = index => Math.min(SUPPORT_MAX, (members.some((peer, other) => other !== index && Roles.isHealer(peer)) ? SUPPORT_HEALER : 0)
+        + (members.some((peer, other) => other !== index && Roles.canBuff(peer)) ? SUPPORT_BUFFER : 0));
+    const lines = members.map((member, index) => {
         const own = Table.roleFor(member), options = { spoilSkillLevel: Rewards.spoilSkillLevel(member) };
         const Shots = invoke('GameServer/Inventory/ShotStock');
         const shots = Shots.shotRows(Shots.planForState(member));
-        const row = Table.value(spot.id, own, member.level, shots, options);
-        if (row || !require('./PartyRequestPlanner').supportWithoutGround(member, spots)) return { role: own, shots, row }; // lazy: the planner's chain loads this module
-        return { role: 'dps', shots: false, row: Table.value(spot.id, 'dps', member.level, false, options) };
+        let row = Table.value(spot.id, own, member.level, shots, options), level = member.level;
+        for (let up = 1, most = row ? 0 : support(index); !row && up <= most; up++) {
+            row = Table.value(spot.id, own, member.level + up, shots, options);
+            if (row) { level = member.level + up; invoke('GameServer/Bot/Economy/EconomyDiagnostics').count('party_value', 'supported', String(up)); }
+        }
+        if (row || !require('./PartyRequestPlanner').supportWithoutGround(member, spots)) return { role: own, shots, row, level }; // lazy: the planner's chain loads this module
+        return { role: 'dps', shots: false, row: Table.value(spot.id, 'dps', member.level, false, options), level: member.level };
     });
     const values = lines.map(line => line.row);
     // Each member's kill of its table row (SpotValueTable.cycle: the reference's fight,
@@ -311,7 +325,7 @@ function prepare(members, { objective, party, spots, timestamp } = {}) {
     // ownership share).
     const cycles = members.map((member, index) => {
         if (!values[index]) return null;
-        const cycle = Table.cycle(spot.id, lines[index].role, member.level, lines[index].shots,
+        const cycle = Table.cycle(spot.id, lines[index].role, lines[index].level, lines[index].shots,
             { spoilSkillLevel: Rewards.spoilSkillLevel(member) });
         if (!(cycle?.kph > 0) || !(cycle.fight > 0)) return null;
         let fight = cycle.fight;
@@ -324,7 +338,12 @@ function prepare(members, { objective, party, spots, timestamp } = {}) {
         return { fight, rest: healed[index] ? 0 : rest,
             walk: 3600 / cycle.kph - cycle.fight - rest, cap: positive(cycle.cap) };
     });
-    const gross = Table.value(spot.id, 'dps', level, true) || Table.value(spot.id, 'mage', level, true);
+    // The party's kill reference (exp, loot a kill) at its top level; on ground its support
+    // brings it to (above), at the first stronger level that has one (Living Bots).
+    let gross = Table.value(spot.id, 'dps', level, true) || Table.value(spot.id, 'mage', level, true);
+    const lift = Math.max(0, ...members.map((member, index) => support(index)));
+    for (let up = 1; !gross && up <= lift; up++)
+        gross = Table.value(spot.id, 'dps', level + up, true) || Table.value(spot.id, 'mage', level + up, true);
     const safe = Match.spotMatchup(spot, Match.stateProfiles(buffed[0],
         { timestamp, capacityStates: buffed, mode: 'party', buffed: true }), { soloSafety: true }).eligible;
     // The party's share of the spot: what the spawns its members may fight give back (the
