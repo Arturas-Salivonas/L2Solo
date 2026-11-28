@@ -26,8 +26,10 @@ assert.strictEqual(Sections.unspent(baseline, 180000), baseline, 'one not crosse
 assert.strictEqual(Network.wealthFloor(500000, 4e6), 1 / 500000, 'eight hours of income: the full floor');
 assert.ok(Math.abs(Network.wealthFloor(500000, 12e6) - 1 / 500000) < 1e-15, 'a day of income (12kk): still full');
 assert.ok(Math.abs(Network.wealthFloor(500000, 24e6) - 0.5 / 500000) < 1e-15, 'two days: half');
-assert.ok(Math.abs(Network.wealthFloor(500000, 1e8) - Network.WEALTH_MIN_FACTOR / 500000) < 1e-15,
-    '100kk on 500k an hour (200 hours): the minimum share');
+assert.ok(Math.abs(Network.wealthFloor(500000, 1e8) - 0.12 / 500000) < 1e-15,
+    '100kk on 500k an hour (200 hours): 24/200 of the floor');
+assert.ok(Math.abs(Network.wealthFloor(11000, 5.4e6) - Network.WEALTH_MIN_FACTOR / 11000) < 1e-15,
+    '5.4kk on 11k an hour (490 hours): the minimum share');
 assert.ok(Math.abs(Network.wealthFloor(500000, 1e10) - Network.WEALTH_MIN_FACTOR / 500000) < 1e-15, 'a fortune: the minimum share');
 assert.strictEqual(Network.wealthFloor(0, 1e8), 0, 'no income known: no floor, as before');
 
