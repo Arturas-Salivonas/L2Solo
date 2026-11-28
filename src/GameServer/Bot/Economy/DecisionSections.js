@@ -257,8 +257,16 @@ function supplyFacts(state, kitRates, earning) {
     return { lines: linesOf(supply), outleveled: outleveledOn(state, stats.earning) };
 }
 // lazy: the spot table's module reads the economy modules that read this one.
-let Table = null;
-const outleveledOn = (state, earning) => (Table ||= invoke('GameServer/Bot/AI/SpotValueTable')).outleveled(earning?.spotId, state.level);
+let Table = null, Risk = null;
+// Living Bots: the held earning spot is outleveled past the leveling window too (SpotRiskPolicy.
+// outleveledGround: more than 5 levels below the bot, a spoiler's ground and the spot its gear plan
+// farms excepted), not only past the deep-blue gap: a level-17 bot held an answer on level-9
+// ground that no new search would give it (they read the window) and no situation re-decided.
+// Its 0 -> 1 flip raises spot_outleveled once, as the deep-blue gap's does. A spot a player
+// commanded stays.
+const outleveledOn = (state, earning) => ((Table ||= invoke('GameServer/Bot/AI/SpotValueTable')).outleveled(earning?.spotId, state.level)
+    || earning?.spotId != null && earning.command !== true
+        && (Risk ||= invoke('GameServer/Bot/Population/SpotRiskPolicy')).outleveledGround(state, earning.spotId) ? 1 : 0);
 // The lines fact (factsOf): the shots' and the potions' place against their line, one number.
 const linesOf = supply => (supply?.[0]?.[2] || 0) * 3 + (supply?.[1]?.[2] || 0);
 // One kind's place in a lines fact (Situations.factNames).
