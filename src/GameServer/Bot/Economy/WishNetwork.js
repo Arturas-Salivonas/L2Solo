@@ -1070,12 +1070,20 @@ class WishNetwork {
         const survival = leaf => !leaf.funding && reserveRoots.has(leaf.rootKey);
         const pick = rows => { const first = rows.filter(survival); return choose(first.length ? first : rows, score, roll('activity')); };
         const firstRivals = reconsider && !offered && heldLeaf && !survival(heldLeaf) ? candidates.filter(survival) : [];
-        const leafRivals = !heldLeaf ? [] : firstRivals.length ? firstRivals : beating(heldLeaf, candidates,
+        const beaten = !heldLeaf || firstRivals.length ? [] : beating(heldLeaf, candidates,
             leaf => !offered || leaf.kind === 'buy' && Number(leaf.itemId) === offered);
+        // Living Bots: a funded purchase that outscores the held hunt takes the step at any
+        // rebuild, without the loyalty margin: buying pauses the hunt and gives up nothing of it.
+        // Held to the margin and to events, a level-33 archer with 5.4kk and a funded 1.5M bow
+        // (its step 2.3 to the hunt's 1.6) hunted on with the weakest D bow.
+        const errands = individual && heldLeaf?.activity === 'hunting' && !offered && !firstRivals.length && !beaten.length
+            ? candidates.filter(leaf => leaf.kind === 'buy' && !leaf.funding && funded.has(leaf.rootKey) && score(leaf) > score(heldLeaf)) : [];
+        const leafRivals = !heldLeaf ? [] : firstRivals.length ? firstRivals : beaten.length ? beaten : errands;
         const heldActivity = heldLeaf && !leafRivals.length ? heldLeaf : null;
-        // The held step an offer's buys beat: they are the choice, and the held step stands
-        // again when none of them pays its trip.
+        // The held step an offer's buys (or the purchases that outscore a held hunt) beat: they
+        // are the choice, and the held step stands again when none of them pays its trip.
         const offerRivals = offered && heldLeaf && leafRivals.length ? leafRivals : null;
+        const rivalPool = offerRivals || (errands.length ? errands : null);
         const leafSeq = decisionSeq;
         if (individual && activityLeaf && !heldActivity && decisionSeq === inputDecisionSeq) {
             // A completed, impossible or outscored step is a real reconsideration;
@@ -1083,7 +1091,7 @@ class WishNetwork {
             decisionSeq++; activityLeaf = 0;
         }
         const completion = candidates.find(leaf => leaf.rootKey === completionKey && leaf.kind === 'luxury_exchange');
-        let activity = completion || heldActivity || pick(offerRivals || candidates);
+        let activity = completion || heldActivity || pick(rivalPool || candidates);
         // The review reads its goals to the end. A later tier waits for this one, it is
         // no later review: what the money left funds of it stands in the agenda, its wish
         // joins the queue as its step comes. So does a craft's next stage, after its key.
@@ -1105,7 +1113,7 @@ class WishNetwork {
         if (individual) {
             // One look a visit: a buy elsewhere goes only where the visit pays its one trip
             // (its steps in that town); a town that does not drops out of the choice.
-            let pool = offerRivals || candidates;
+            let pool = rivalPool || candidates;
             for (let towns = 0; activity?.kind === 'buy' && towns < AGENDA_STEPS; towns++) {
                 steps = agendaFor(activity);
                 const visit = [activity, ...steps.agenda.filter(step => step.town === activity.town)];
@@ -1116,7 +1124,7 @@ class WishNetwork {
                 activity = pick(pool);
                 steps = null;
             }
-            if (!activity && offerRivals) {
+            if (!activity && rivalPool) {
                 activity = heldLeaf; decisionSeq = leafSeq;
                 if (activity.kind === 'buy') steps = agendaFor(activity);
             }
