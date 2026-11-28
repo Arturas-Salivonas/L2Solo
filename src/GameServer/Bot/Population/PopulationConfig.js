@@ -64,6 +64,8 @@ const DEFAULTS = {
     partyShoppingTrips: true,
     // LFP shouts (Bot/AI/BotLfpShout): a bot that looks for a party says so in trade chat.
     lfpShoutsEnabled: true,
+    // LFP listeners: a willing solo bot of the region and level band hears an LFP and may answer it.
+    lfpListeners: true,
     // Party mix lessons (Population/PartyMixLessons): bots learn which class mix earns most at a
     // spot and level, recruit by it, and try another mix one choice in partyMixExplore.
     partyMixLessons: true,

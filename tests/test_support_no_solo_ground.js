@@ -125,8 +125,19 @@ async function run() {
                 reason: 'party_progress', spotId: 'grey65', objectiveKey: 'spot:grey65' } } });
         assert.strictEqual(Request.meetingKey(Request.partyObjectiveForState(seeker), 76, spots), 'de_village:15');
         const met = PopulationService.groupPartyCandidatesByObjective([seeker, bot(3, 2, 76, 'ground76', 'dps'), asking(5, 77), asking(6, 71)]);
-        assert.deepStrictEqual(met.find(group => group.includes(seeker)).map(state => state.characterId).sort(), [3, 5, 9001],
+        const ids = group => group.map(state => state.characterId).sort((a, b) => a - b).join(',');
+        assert.ok(met.filter(group => group.includes(seeker)).some(group => ids(group) === '3,5,9001'),
             'the seeker meets its spot and the askers of its band in the region');
+        // Living Bots: the willing solo hunter of the seeker's spot (bot 3: no request of its own)
+        // hears the other asker's LFP too, from its own spot: roster fill there as well.
+        assert.ok(met.some(group => group.includes(seeker) && group.some(state => state.characterId === 5) && group.some(state => state.characterId === 6)
+            && group.some(state => state.characterId === 3)), 'a willing solo bot of the band answers an LFP it hears');
+        Config.lfpListeners = false;
+        try {
+            const quiet = PopulationService.groupPartyCandidatesByObjective([seeker, bot(3, 2, 76, 'ground76', 'dps'), asking(5, 77), asking(6, 71)]);
+            assert.ok(!quiet.some(group => group.some(state => state.characterId === 6) && group.some(state => state.characterId === 3)),
+                'switched off: a solo bot hears no LFP');
+        } finally { Config.lfpListeners = true; }
     } finally { Profiles.ensure = ensure; }
 
     // Rule 4: its held earning answer decides (the solo spot it hunts), not the spot it

@@ -153,6 +153,13 @@ const seeksProgress = state => state?.stats?.partyRequest?.status === 'open' && 
 // spans the party's level spread (BackgroundPartyComposition.DEFAULT_LEVEL_RANGE): any
 // two of a band fit one roster. Null: no such request, or a spot outside every region.
 const LFP_REASONS = new Set([NO_SOLO_GROUND, PARTY_PROGRESS]);
+// Living Bots: where a bot with no request of its own would hear an LFP: the meeting key of an
+// ask at its own spot (its region and level band). A C4 player answers an LFP he hears without
+// having shouted one himself. Null: it asks itself, or switched off ([BotPopulation] lfpListeners).
+function listenKey(state, spotId, spots) {
+    if (Config.lfpListeners === false || !spotId || state?.stats?.partyRequest?.status === 'open') return null;
+    return meetingKey({ status: 'open', reason: PARTY_PROGRESS, spotId }, state.level, spots);
+}
 function meetingKey(objective, level, spots) {
     if (objective?.status !== 'open' || !LFP_REASONS.has(objective.reason)) return null;
     const center = invoke('GameServer/Bot/AI/SpotIndex').spotById(spots, objective.spotId)?.center;
@@ -358,6 +365,7 @@ function traceCommitted(previous, next) {
 }
 
 module.exports = {
+    listenKey,
     NO_SOLO_GROUND,
     PARTY_PROGRESS,
     supportWithoutGround,
