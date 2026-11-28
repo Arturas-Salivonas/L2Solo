@@ -102,6 +102,7 @@ Double-click it to open the browser launcher and start the server at your last r
 ## Changelog
 
 ### 2026-11-28
+- **Living Bots:** a party that would not pay on its asker's spot is weighed again on stronger ground a party of its level can take, and forms there when it pays (at levels 20-30 solo usually still wins; it matters as monsters get stronger).
 - **Living Bots:** a party moving off easy ground now lands on fitting ground (83% of the time on a world copy, from 36%); solo bots look for a new spot once theirs is 5 levels below them; solo bots hear an LFP of their level and region; the solo-vs-party choice weighs both sides fairly and reads what parties really earned; a rich bot's own purchases are no longer refused.
 - **Living Bots:** bots weigh a party on stronger ground against their solo hunt and ask for one when it pays, with an LFP shout in trade chat; parties learn which class mix works at each spot and level; lone wolves stay solo until they join a clan.
 - **Last Hero:** a background bot that wins is paid too (its prize waits for its next save), and prizes owed from earlier events are paid.
