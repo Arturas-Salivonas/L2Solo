@@ -1100,7 +1100,14 @@ function buildProjection(state, ctx, deps) {
         nodes = real; nodeKeys = realKeys; scratch = false; readScope = null; ctx.readScope?.close();
         if (!key) continue;
         const benefitPerHour = (candidate.gain.attack + candidate.gain.defence * ctx.deathHours) * powerWeight;
-        gear.push({ candidate, keys, family: Equipment.isWeaponSlot(candidate.slot) ? 'weapon' : candidate.slot,
+        // Living Bots: a piece of a grade above the one the bot's level wears (gear it prepares for
+        // its next grade) is its own family: it no longer shuts out the best piece it can wear now.
+        // A level-31 archer holding 10kk chose the C-grade Akat Long Bow (wearable at 40) as its one
+        // weapon wish and kept its Long Bow (D, the weakest) for nine levels, enchanting it, while a
+        // Strengthened Long Bow (D, about 1.5x its damage) sold in Giran for 1.4M.
+        const nextGrade = GEAR_RANKS.indexOf(String(candidate.item.etc?.rank || 'none'))
+            > GEAR_RANKS.indexOf(Planner.gradeForLevel(state.level));
+        gear.push({ candidate, keys, family: `${Equipment.isWeaponSlot(candidate.slot) ? 'weapon' : candidate.slot}${nextGrade ? ':next' : ''}`,
             node: { key: `power:${candidate.item.selfId}:${candidate.slot}`, need: 'power',
                 object: { itemId: Number(candidate.item.selfId), slot: candidate.slot }, price: price(candidate.item.selfId),
                 valueHours: Math.max(candidate.progressionPriority ? 1 : 0, candidate.value * powerWeight + (candidate === rare ? rare.value * statusWeight : 0)),
