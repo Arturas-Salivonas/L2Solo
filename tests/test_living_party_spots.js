@@ -11,7 +11,7 @@ const SpotTable = invoke('GameServer/Bot/AI/SpotValueTable');
 
 const saved = { spotLevel: SpotTable.spotLevel, outleveled: SpotTable.outleveled };
 try {
-    const levels = { low: 9, fit: 14, unknown: null };
+    const levels = { low: 9, low2: 10, fit: 14, unknown: null };
     SpotTable.spotLevel = (id) => levels[id] ?? null;
     SpotTable.outleveled = (id, level) => (levels[id] != null && level - levels[id] > 9 ? 1 : 0);
 
@@ -40,6 +40,36 @@ try {
     assert.ok(Situations.detectParty(party, old, { leaderLevel: 18 }).includes('spot_outleveled'), 'an old easy-ground answer is woken');
     const renewed = Situations.partySpotAnswer(party, { spotId: 'low' }, 5000, { leaderLevel: 18 });
     assert.deepStrictEqual(Situations.detectParty(party, renewed, { leaderLevel: 18 }), [], 'once: the renewed answer is not');
+    // The party's search answer must stand for the party (BotRoute partyGate): the leveling search
+    // keeps a current spot whose monsters only overlap the party's band, so its unfit answer is
+    // excluded and the search asked again; a fitting one is taken, else the first answer stands.
+    const Route = require('../src/GameServer/Bot/Population/BotRoute');
+    const Profiles = invoke('GameServer/Bot/Population/SpotProfiles');
+    const Spots = invoke('GameServer/Bot/AI/SpotService');
+    const realFind = Profiles.findForState, realSuitable = Spots.isSuitable, realStanding = Spots.standingSpot;
+    try {
+        Spots.isSuitable = () => true;
+        Spots.standingSpot = () => null;
+        const catalogue = [{ id: 'low' }, { id: 'fit' }, { id: 'low2' }];
+        const answers = order => { const asked = []; Profiles.findForState = (state, options) => {
+            asked.push([...(options.excludedSpotIds || [])].sort().join(','));
+            return catalogue.find(spot => spot.id === order.find(id => !(options.excludedSpotIds || new Set()).has(id))) || null;
+        }; return asked; };
+        const leader = { characterId: 1, level: 18, phase: 'cold', activity: 'grouped', stats: {} };
+        const members = [leader, { characterId: 2, level: 18, phase: 'cold', activity: 'grouped', stats: {} }];
+        const frame = () => ({ partyRoute: true, excludedSpotIds: new Set(), role: 'dps', options: {}, solo: () => ({}) });
+        const party = { partyId: 'p2', leaderId: 1, memberIds: [1, 2], spotId: 'low', stats: {} };
+        let asked = answers(['low', 'low2', 'fit']);
+        assert.strictEqual(Route.choose(leader, null, party, members, { spots: catalogue, timestamp: 1000, frame: frame() }).spotId, 'fit',
+            'past two unfit answers the party takes fitting ground');
+        assert.deepStrictEqual(asked, ['', 'low', 'low,low2'], 'each unfit answer excluded in turn');
+        asked = answers(['low', 'low2']);
+        assert.strictEqual(Route.choose(leader, null, party, members, { spots: catalogue, timestamp: 1000, frame: frame() }).spotId, 'low',
+            'no fitting ground anywhere: the first answer stands');
+        answers(['fit']);
+        assert.strictEqual(Route.choose(leader, null, party, members, { spots: catalogue, timestamp: 1000, frame: frame() }).spotId, 'fit',
+            'a fitting first answer is taken as it is');
+    } finally { Profiles.findForState = realFind; Spots.isSuitable = realSuitable; Spots.standingSpot = realStanding; }
 } finally {
     SpotTable.spotLevel = saved.spotLevel; SpotTable.outleveled = saved.outleveled;
 }

@@ -198,6 +198,13 @@ function choose(state, currentSpot, party, partyMembers = [], { spots, timestamp
             ? { ...options, profiles: spots, matchupProfiles: frame.solo().matchupProfiles, countHabit: true }
             : { ...options, profiles: spots });
     } catch (error) { FailureLog.note('route.search', error); return null; }
+    // Living Bots: the search's answer must stand for the party too (partyGround: within the
+    // party window by the spot table's level). The leveling search keeps a current spot whose
+    // monsters only overlap the party's band (SpotService.isSuitable: a quarter of them), so a
+    // party woken by spot_outleveled kept the same ground 6 levels under its leader 16 times in
+    // 27 (a world-copy boot, 28 Nov 2026). An objective the party committed to keeps its spot.
+    if (partyRoute && selected && selected !== shared && !materialRoute && !partyGround(selected, state, frame))
+        selected = partyGate(routeState, selected, spots, frame, state);
     if (unsafe && selected) {
         const repeatsCurrentGround = String(selected.id || '') === String(currentId || '');
         if (repeatsCurrentGround || !LevelingRoutes.isSpotAllowedForState(selected, state, frame.solo())) selected = null;
@@ -229,6 +236,24 @@ function partyGround(spot, state, frame) {
         && SpotService.isSuitable(spot, LevelingRoutes.targetLevelForState(state, { mode: 'party' }), frame.options)
         && !Situations.outleveledSpot(spot.id, Number(state.level) || 1)
         && !Situations.unfitSpot(spot.id, Number(state.level) || 1);
+}
+
+// The party search again without its unfit answers: up to PARTY_GATE_TRIES other answers,
+// each unfit one excluded in turn; the first that stands for the party is taken
+// (route:party_gate:moved), else the first answer stands (route:party_gate:kept).
+const PARTY_GATE_TRIES = 3;
+function partyGate(routeState, selected, spots, frame, leader) {
+    const excludedSpotIds = new Set([...frame.excludedSpotIds, String(selected.id)]);
+    for (let tries = 0; tries < PARTY_GATE_TRIES; tries++) {
+        let next = null;
+        try { next = SpotProfiles.findForState(routeState, { ...frame.options, excludedSpotIds, profiles: spots }); }
+        catch (error) { FailureLog.note('route.party_gate', error); break; }
+        if (!next) break;
+        if (partyGround(next, leader, frame)) { EconomyDiagnostics.count('route', 'party_gate', 'moved'); return next; }
+        excludedSpotIds.add(String(next.id));
+    }
+    EconomyDiagnostics.count('route', 'party_gate', 'kept');
+    return selected;
 }
 
 // No suitable field: a detached party member must not poll a blocked dungeon
