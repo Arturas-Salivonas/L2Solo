@@ -1,8 +1,9 @@
 'use strict';
 // Within one progression priority a weapon the wallet pays now comes before a
 // dearer, stronger one the bot would have to wait for: a C archer with 3.5M
-// sees an Akat Long Bow at 4.3M and an Elemental Bow at 3.2M and buys the
-// Elemental Bow. When the wallet covers both, the stronger bow wins.
+// sees an Akat Long Bow at 4.3M and buys a bow it pays now: the Noble Elven Bow
+// at 2.9M (the gear score counts its attack speed and critical rate: above the
+// Elemental Bow at 3.2M). When the wallet covers both, the stronger bow wins.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 require('./helpers/databaseIsolation');
@@ -15,7 +16,7 @@ const Market = invoke('GameServer/Bot/Economy/MarketOpportunity');
 const PopulationConfig = invoke('GameServer/Bot/Population/PopulationConfig'), storeWasOff = PopulationConfig.staticShotsDisabled;
 const { BoardIndex } = require('../src/GameServer/AfkTrade/BoardIndex');
 const timestamp = 1791801314861;
-const AKAT = 283, ELEMENTAL = 282, D_BOW = 279;
+const AKAT = 283, ELEMENTAL = 282, NOBLE_ELVEN = 285, D_BOW = 279;
 let actorSequence = 0;
 function archer(adena) {
     const inventory = {};
@@ -50,7 +51,7 @@ try {
         lines: [{ lineId: 881, selfId: AKAT, count: 1, price: 4300000, enchant: 0 },
             { lineId: 882, selfId: ELEMENTAL, count: 1, price: 3200000, enchant: 0 },
             { lineId: 883, selfId: 286, count: 1, price: 9000000, enchant: 0 },
-            { lineId: 884, selfId: 285, count: 1, price: 2900000, enchant: 0 },
+            { lineId: 884, selfId: NOBLE_ELVEN, count: 1, price: 2900000, enchant: 0 },
             { lineId: 885, selfId: 281, count: 1, price: 2500000, enchant: 0 }] });
     const chosen = context => {
         const wish = context.network.queue.find(row => row.key === context.network.activity?.rootKey);
@@ -60,7 +61,7 @@ try {
     };
     const short = chosen(Economy.forState(archer(3500000), deps));
     assert.equal(short.activity, 'shopping');
-    assert.equal(short.itemId, ELEMENTAL, 'with 3.5M the bot buys the 3.2M bow now instead of waiting for the 4.3M one');
+    assert.equal(short.itemId, NOBLE_ELVEN, 'with 3.5M the bot buys the 2.9M bow now instead of waiting for the 4.3M one');
     const rich = chosen(Economy.forState(archer(5000000), deps));
     assert.equal(rich.activity, 'shopping');
     assert.equal(rich.itemId, AKAT, 'when the wallet covers both the stronger bow wins');
