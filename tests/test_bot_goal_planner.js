@@ -59,7 +59,9 @@ function checkHot(label, state) {
     assert.deepEqual(state, before, `${label}: evaluating goals cannot spend or equip items`);
     const packet = context.statsPacket.money;
     assert(packet.every(Number.isFinite));
-    assert(packet[0] >= 1 && packet[1] >= 1 / packet[0]);
+    // A rich bot's money price falls with its fortune (WishNetwork.wealthFloor), never below the minimum share.
+    assert(packet[0] >= 1 && packet[1] >= invoke('GameServer/Bot/Economy/WishNetwork').WEALTH_MIN_FACTOR / packet[0] - 1e-15,
+        `${label}: the money price ${packet[1]} stays at or above the floor's minimum share of 1 / ${packet[0]}`);
     const fundedState = { ...state, stats: { ...state.stats, money: packet } };
     let cumulative = 0;
     for (let index = 4; index < packet.length; index += 3) {

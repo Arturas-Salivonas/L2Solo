@@ -43,7 +43,9 @@ async function run() {
 
     // A complete equipment quote still exercises the selected finite purchase
     // above general willingness, without depending on the old crystal source.
-    const itemId = 233, amount = 1, price = 3000000;
+    // Living Bots: money is worth less to this 26M bot (WishNetwork.wealthFloor): its general
+    // willingness for the dagger is 9.75M, so the quote stands above it at 10.5M (was 3M).
+    const itemId = 233, amount = 1, price = 10500000;
     const [lineId] = boardRows[0][1][6][0];
     boardRows[0][1][6][0] = [lineId, itemId, 0, amount, price, null, 0];
     const capture = await native(state, { timestamp, boardRows, nativeRoutes: true });

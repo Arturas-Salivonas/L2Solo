@@ -1568,7 +1568,8 @@ function view(state, plan, deps, built = {}) {
     // funded its queue by: the full floor here wrote a money price 1 / hourAdena into the packet
     // under ratios the build floored lower, and a rich bot's buy at its own ratio was refused.
     const wallet = Funding.budget(state, deps.buyOrderEscrow);
-    const funding = moneyQueue(plan.network.queue, wallet, reserve, Network.wealthFloor(plan.hourAdena, wallet));
+    const funding = moneyQueue(plan.network.queue, wallet, reserve, Network.wealthFloor(plan.hourAdena, wallet),
+        plan.hourAdena > 0 ? 1 / plan.hourAdena : 0);
     const inputKey = plan.key;
     const network = { ...plan.network, inputKey, ...funding };
     const statsPacket = plan.pending ? plan.statsPacket : { ...plan.statsPacket,

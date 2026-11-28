@@ -150,16 +150,21 @@ function wealthFloor(hourAdena, wallet) {
     return factor / hourAdena;
 }
 
-function moneyQueue(wishes, wallet, refillReserve = 0, floor = 0) {
+// fullFloor: the floor of a bot that holds no fortune (1 / hourAdena). Living Bots: a wish dearer
+// than its item's worth (an exchange or a craft that costs more than the piece) is judged at it:
+// money is worth less to a rich bot, but it does not pay 3.35M of crystals for a dagger its market
+// prices at 1M.
+function moneyQueue(wishes, wallet, refillReserve = 0, floor = 0, fullFloor = floor) {
     let available = Math.max(0, nonnegative(wallet) - nonnegative(refillReserve));
+    const floorOf = wish => Number.isFinite(wish.worth) && wish.price > wish.worth ? Math.max(floor, nonnegative(fullFloor)) : floor;
     const queue = wishes.filter(wish => wish.valueHours > 0 && wish.price > 0)
         .map(wish => {
-            const valueHours = flooredValue(wish, floor);
+            const valueHours = flooredValue(wish, floorOf(wish));
             return { ...wish, valueHours, ratio: valueHours / wish.price };
         })
         .sort((a, b) => nonnegative(b.progressionPriority) - nonnegative(a.progressionPriority)
             || Number(reservePaid(b)) - Number(reservePaid(a)) || b.ratio - a.ratio || a.key.localeCompare(b.key));
-    const pays = wish => paysFloor(wish, floor, wish.valueHours);
+    const pays = wish => paysFloor(wish, floorOf(wish), wish.valueHours);
     let moneyPrice = nonnegative(floor), cutoffFound = false, gap = null, awaitingKit = null;
     for (const wish of queue) {
         // An unsupported wish keeps its place and interest, never the money; one below
@@ -902,7 +907,8 @@ class WishNetwork {
         const moneyFloor = individual ? wealthFloor(hourAdena, wallet) : hourAdena > 0 ? 1 / hourAdena : 0;
         // The floor's share of the full one (1: a bot that holds no fortune, or a clan).
         const wealthShare = hourAdena > 0 && moneyFloor > 0 ? Math.min(1, moneyFloor * hourAdena) : 1;
-        const { queue, moneyPrice, available, gap } = moneyQueue(weighted, wallet, refillReserve, moneyFloor);
+        const { queue, moneyPrice, available, gap } = moneyQueue(weighted, wallet, refillReserve, moneyFloor,
+            hourAdena > 0 ? 1 / hourAdena : 0);
         const fundingReason = wish => wish.funded ? 'funded' : wish === gap ? 'first_funding_gap'
             : wish.supported === false ? 'unsupported_path' : wish.resolved === false ? 'unresolved_path'
                 : wish.ratio < moneyFloor ? 'below_money_floor' : 'priority_held';
