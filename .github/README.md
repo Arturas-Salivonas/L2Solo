@@ -102,6 +102,7 @@ Double-click it to open the browser launcher and start the server at your last r
 ## Changelog
 
 ### 2026-11-28
+- **Living Bots:** rich bots buy better gear: a party member that can pay for a better piece of its grade goes to town for it on a return ticket while its party hunts on (a level-22 mage with 5M went from no-grade gear to a full D set), and stays with its party when its own plan still saves the money; a bot saving for its next grade still buys the best weapon of its grade on sale (a level-33 archer with 5.4M swapped the weakest D bow for a Strengthened Long Bow); money is worth less to a bot holding weeks of income, and a funded upgrade worth more than its next hour of hunting sends it to town; no more hunting for a price a bot already holds.
 - **Living Bots:** a party's healer and buffer let its members hunt ground they could not solo, in the bots' party forecast (a healer lends 3 levels, a buffer 1).
 - **Living Bots:** a party that would not pay on its asker's spot is weighed again on stronger ground a party of its level can take, and forms there when it pays (at levels 20-30 solo usually still wins; it matters as monsters get stronger).
 - **Living Bots:** a party moving off easy ground now lands on fitting ground (83% of the time on a world copy, from 36%); solo bots look for a new spot once theirs is 5 levels below them; solo bots hear an LFP of their level and region; the solo-vs-party choice weighs both sides fairly and reads what parties really earned; a rich bot's own purchases are no longer refused.
