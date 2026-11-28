@@ -31,6 +31,8 @@ const BotWarehouse = invoke('GameServer/Bot/Economy/BotWarehouseService');
 const PersistentStateRetention = invoke('GameServer/Bot/Population/PersistentStateRetention');
 const MarketOpportunity = invoke('GameServer/Bot/Economy/MarketOpportunity');
 const PartyComposition = invoke('GameServer/Bot/Population/BackgroundPartyComposition');
+// Living Bots: the willing solo bots an LFP may bring into one group (groupPartyCandidatesByObjective).
+const LFP_LISTENERS = 4;
 // Living Bots: loaded with the service so its table is registered before the worker attaches.
 require('./PartyMixLessons');
 const GearAcquisitionPlanner = invoke('GameServer/Bot/AI/GearAcquisitionPlanner');
@@ -1585,6 +1587,8 @@ const PopulationService = {
         return { key: `spot:${spotId}`, seeks,
             supportKey: supportRole ? `${state.level}:${supportRole}` : null,
             meetingKey: seeks ? PartyRequestPlanner.meetingKey(objective, state.level, SpotProfiles.ensure()) : null,
+            // Living Bots: a solo bot with no objective hears the LFPs of its region and band.
+            listenKey: !seeks && !objective ? PartyRequestPlanner.listenKey(state, spotId, SpotProfiles.ensure()) : null,
             stamp: [state.clanId ?? state.stats?.clanId ?? null, objective?.spotId ?? null, request?.status ?? null,
                 request?.priority ?? null, state.stats?.equipmentPlan?.strategy ?? null,
                 state.stats?.equipmentPlan?.target?.selfId ?? null, state.stats?.earning?.at ?? null,
@@ -2228,6 +2232,27 @@ const PopulationService = {
             if (!anchor) continue;
             const inGroup = new Set(group);
             for (const [state, meeting] of meetings) if (!inGroup.has(state) && meeting === meetings.get(anchor)) group.push(state);
+        }
+        // Living Bots: the willing solo bots of the page that hear an asker's LFP (listenKey: no
+        // objective of their own, the asker's region and band) join its group as roster fill,
+        // at most LFP_LISTENERS a group; each member's forming verdict still decides.
+        if (meetings.size) {
+            const spots = SpotProfiles.ensure(), heard = new Map();
+            for (const state of states || []) {
+                if (meetings.has(state) || objectiveOf(state)) continue;
+                const key = PartyRequestPlanner.listenKey(state, partyObjectiveSpotForState(state, null), spots);
+                if (key) heard.set(state, key);
+            }
+            if (heard.size) for (const group of grouped.values()) {
+                const anchor = group.find(state => meetings.has(state));
+                if (!anchor) continue;
+                const inGroup = new Set(group);
+                let added = 0;
+                for (const [state, key] of heard) {
+                    if (added >= LFP_LISTENERS) break;
+                    if (!inGroup.has(state) && key === meetings.get(anchor)) { group.push(state); added++; }
+                }
+            }
         }
         // The addressed event page supplies a bounded support shortlist. A
         // helper's own hunting spot need not equal the material rendezvous.

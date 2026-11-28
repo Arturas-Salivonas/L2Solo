@@ -41,6 +41,9 @@ class PartyAssemblyEvents {
         // meetingKey -> the bots whose open request to meet is heard there (an LFP:
         // PartyRequestPlanner.meetingKey, region x level band), kept at its open and close.
         this.meetings = new Map();
+        // Living Bots: listenKey -> the willing solo bots that would hear an LFP there (no
+        // request of their own: PartyRequestPlanner.listenKey), roster fill for a seeker's page.
+        this.listeners = new Map();
         this.dirty = new Set();
         this.deadlines = new Set();
         this.parked = new Set();
@@ -90,7 +93,7 @@ class PartyAssemblyEvents {
         this.active = false; this.generation++;
         this.unsubscribeLife?.(); this.unsubscribeParty?.(); this.unsubscribeTick?.();
         for (const key of this.deadlines) this.registry.cancelDeadline(key);
-        this.deadlines.clear(); this.records.clear(); this.groups.clear(); this.supports.clear(); this.meetings.clear();
+        this.deadlines.clear(); this.records.clear(); this.groups.clear(); this.supports.clear(); this.meetings.clear(); this.listeners.clear();
         this.dirty.clear(); this.parked.clear();
         this.rewake.clear(); this.slotWaiters.clear();
         this.cycle = null; this.helpPending = false;
@@ -108,7 +111,7 @@ class PartyAssemblyEvents {
         if (!this.active) return false;
         if (packet.kind === 'reset') {
             for (const group of this.groups.values()) this.cancel(group);
-            this.records.clear(); this.groups.clear(); this.supports.clear(); this.meetings.clear(); this.dirty.clear(); this.rewake.clear();
+            this.records.clear(); this.groups.clear(); this.supports.clear(); this.meetings.clear(); this.listeners.clear(); this.dirty.clear(); this.rewake.clear();
             this.slotWaiters.clear();
             return false;
         }
@@ -119,6 +122,7 @@ class PartyAssemblyEvents {
         const previous = this.records.get(id);
         if (previous?.supportKey && previous.supportKey !== input?.supportKey) leavePool(this.supports, previous.supportKey, id);
         if (previous?.meetingKey && previous.meetingKey !== input?.meetingKey) leavePool(this.meetings, previous.meetingKey, id);
+        if (previous?.listenKey && previous.listenKey !== input?.listenKey) leavePool(this.listeners, previous.listenKey, id);
         const moved = previous?.key !== input?.key;
         const changed = moved || !previous || !input || previous.stamp.some((field, index) => field !== input.stamp[index]);
         const wake = !!input && (this.rewake.delete(id) || changed && input.seeks);
@@ -140,6 +144,8 @@ class PartyAssemblyEvents {
         if (input.supportKey) joinPool(this.supports, input.supportKey, id, record);
         record.meetingKey = input.meetingKey || null;
         if (record.meetingKey) joinPool(this.meetings, record.meetingKey, id, record);
+        record.listenKey = input.listenKey || null;
+        if (record.listenKey) joinPool(this.listeners, record.listenKey, id, record);
         if (!this.groups.has(input.key)) this.groups.set(input.key, { key: input.key, members: new Map(), revision: 0, handled: 0,
             moved: new Set(), seekers: new Set() });
         const group = this.groups.get(input.key);
@@ -303,6 +309,10 @@ class PartyAssemblyEvents {
             // meetingCut: a page that left askers of the pool for a later one.
             if (pool?.size > MEETING_PAGE) DiagnosticConfig.developerDiagnostics && (this.metrics.meetingCut++);
             candidates.push(...this.shortlist(pool, MEETING_PAGE, used));
+            // Living Bots: and by the willing solo bots there, who may answer it (their own
+            // forming verdict decides: a lone wolf takes only a much better party).
+            const heard = new Set(candidates.map(state => state.characterId));
+            candidates.push(...this.shortlist(this.listeners.get(this.records.get(Number(meeting.characterId)).meetingKey), MEETING_PAGE, heard));
         }
         const generation = this.generation, revision = group?.revision;
         // The members that moved since the group's last run: only a roster with one of
