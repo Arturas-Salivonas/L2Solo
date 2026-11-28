@@ -222,6 +222,33 @@ assert.ok(Math.abs(WishNetworkModule.wealthFloor(1000, 48000) - 0.0005) < 1e-12,
     assert.equal(unsold.activity?.rootKey, 'power:392:10', 'it buys the piece a shop sells');
 }
 
+// Living Bots: a funded purchase's Adena weigh in its step at the bot's money floor. An archer
+// holding 5.4kk on 11k an hour (490 hours, the floor's minimum share) weighs a 1.5M bow as hours
+// of its floor, not 136 hours of work; a bot holding a day of income weighs it in full.
+{
+    const bow = (wallet, decisionSeq) => new WishNetwork().build({ ...input, characterId: 8, wallet, refillReserve: 0, hourAdena: 11000,
+        decisionSeq, inputKey: `floor-bow:${wallet}:${decisionSeq}`, remembered: false, persona: { traits: { commitment: 0 } },
+        previous: { focus: null, dormant: [] }, roots: ['power:279:14', 'level:34'],
+        nodes: [
+            { key: 'power:279:14', need: 'power', object: { itemId: 279, slot: 14 }, valueHours: 15, price: 1.5e6,
+                paths: [{ requirements: [{ key: 'item:279', amount: 1 }] }] },
+            { key: 'item:279', object: { itemId: 279 }, price: 1.5e6, paths: [{ kind: 'buy', activity: 'shopping', executable: true,
+                quoted: true, town: 'Giran', itemId: 279, price: 1.5e6, unitPrice: 1.5e6, costHours: .01, availableUnits: 1,
+                tripHours: 0, tripFees: 0 }] },
+            { key: 'level:34', need: 'care', valueHours: 1.6, paths: [{ activity: 'hunting', costHours: 1 }] }],
+        moneyPaths: [{ activity: 'hunting', incomePerHour: 11000 }] });
+    const shopping = wallet => {
+        for (let seq = 1; seq <= 40; seq++) { const built = bow(wallet, seq); if (built.activity?.activity === 'shopping') return built; }
+        return null;
+    };
+    const rich = shopping(5.4e6);
+    assert(rich, 'the rich archer goes to buy the bow');
+    assert(Math.abs(rich.activity.effort - (1.5e6 * WishNetworkModule.WEALTH_MIN_FACTOR / 11000 + .01)) < 1e-6,
+        `its step weighs the bow at its floor (${rich.activity.effort})`);
+    const daily = shopping(1.6e6);
+    assert(!daily || Math.abs(daily.activity.effort - (1.5e6 / 11000 + .01)) < 1e-6, 'a day of income weighs it in full');
+}
+
 const eventInput = { actorKey: 'character:77', characterId: 77, inputKey: 'event:1', decisionSeq: 1,
     activityLeaf: 0, wallet: 10000, hourAdena: 100, persona: { traits: { commitment: 0 } },
     previous: { focus: ['left', 0, 0] }, roots: ['left', 'right'], nodes: [

@@ -138,8 +138,11 @@ const reservePaid = wish => cashCharge(wish) === 0;
 // (calm hours / hours held), never below WEALTH_MIN_FACTOR of it. A level-20 bot that comes
 // into 100kk on a 500k-an-hour income (200 hours held) buys the upgrades a poor bot would
 // call too dear, instead of sitting on the money. The kit reserve is kept whatever the floor.
+// The minimum is reached at 480 hours held (20 days of income): at 0.15 (160 hours) a
+// level-33 archer holding 5.4kk on 11k an hour (490 hours) still found a Strengthened Long
+// Bow at 1.5M too dear for the 12 hours it saves before C, and hunted on with the weakest D bow.
 const WEALTH_CALM_HOURS = 24;
-const WEALTH_MIN_FACTOR = 0.15;
+const WEALTH_MIN_FACTOR = 0.05;
 function wealthFloor(hourAdena, wallet) {
     if (!(hourAdena > 0)) return 0;
     const heldHours = nonnegative(wallet) / hourAdena;
@@ -897,6 +900,8 @@ class WishNetwork {
         // A character's money floor falls with its fortune (wealthFloor); a clan's treasury keeps
         // the full floor: a large purse alone makes no dear residence or goal worth its dues.
         const moneyFloor = individual ? wealthFloor(hourAdena, wallet) : hourAdena > 0 ? 1 / hourAdena : 0;
+        // The floor's share of the full one (1: a bot that holds no fortune, or a clan).
+        const wealthShare = hourAdena > 0 && moneyFloor > 0 ? Math.min(1, moneyFloor * hourAdena) : 1;
         const { queue, moneyPrice, available, gap } = moneyQueue(weighted, wallet, refillReserve, moneyFloor);
         const fundingReason = wish => wish.funded ? 'funded' : wish === gap ? 'first_funding_gap'
             : wish.supported === false ? 'unsupported_path' : wish.resolved === false ? 'unresolved_path'
@@ -937,6 +942,7 @@ class WishNetwork {
             const acquired = Math.min(amount, Number(plan.availableUnits ?? Infinity));
             if (plan.activity && plan.executable && ready && acquired > 0) {
                 const leafKey = `${rootKey}:${key}:${plan.activity}`;
+                const fresh = !pass.leaves.has(leafKey);
                 const leaf = pass.leaves.get(leafKey) || { ...plan, key: leafKey, nodeKey: key, rootKey, activity: plan.activity, ...(staged ? { staged } : {}),
                     ...(plan.kind === 'crystallize' ? { improvement: { ...plan.improvement, amount: plan.batches || 1 } } : {}),
                     object: node.object, amount: acquired, ...(acquired < amount ? { wanted: amount } : {}),
@@ -945,6 +951,11 @@ class WishNetwork {
                         : plan.basePrice * acquired + tripValue(plan.tripEntries, 'fees'),
                     effort: stockFor ? plan.effort * (complete.execution ? 1 : acquired / amount)
                         : plan.baseEffort * acquired + tripEffort(plan.tripEntries), valueHours: 0 };
+                // Living Bots: a purchase's Adena weigh in its step at the bot's money floor, as the
+                // queue funded it (wealthFloor). At its hourly income a funded 1.5M bow stood as 142
+                // hours of work for an archer holding 490 hours of income, and hunting won every step.
+                if (fresh && plan.kind === 'buy' && wealthShare < 1) leaf.effort = Math.max(0, leaf.effort
+                    - Math.max(0, leaf.price - tripValue(plan.tripEntries, 'fees')) * (1 - wealthShare) / hourAdena);
                 if (byKey.get(rootKey)?.progressionPriority) leaf.effort = wishes.find(wish => wish.key === rootKey)?.effort ?? leaf.effort;
                 leaf.valueHours += value * acquired / amount;
                 pass.leaves.set(leafKey, leaf);
