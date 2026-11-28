@@ -361,17 +361,21 @@ async function applyPartyStayTrips(party, trips = [], timestamp = Date.now()) {
         const goal = upgrade ? upgradeGoal(member, timestamp) : PartyMarketBreak.goal(party, member, timestamp, need);
         const travel = goal && GoalExecutor.beginMarketTravel(member, goal, timestamp);
         const departure = travel && PartyMarketBreak.departure(party, member, travel, timestamp, need);
+        // A grade upgrade's trip that cannot start keeps its member hunting with the party; the
+        // next step asks again. Its build's own card is the word on the purchase: still hunting
+        // the money for it (the network funds other wishes first), or on the road with the
+        // party. Leaving gained nothing (the member hunted the same money alone) and a party
+        // of the minimum dissolved behind it.
+        if (upgrade && !departure) { Situations.note('party:stay_trip:upgrade_wait'); continue; }
         // An ordinary hunt's member whose bag trip cannot start leaves, as it did before the
         // party waited for it: its own build takes the bag to town (a full bag never sits
         // in a party that cannot let it go).
         const ordinary = !departure && !!need && PartyMarketBreak.ordinaryTrip(party);
-        // A grade upgrade's trip that cannot start leaves too, as a funded bridge does: its own
-        // build buys the piece solo.
-        if (!departure && !ordinary && !upgrade) { Situations.note('party:stay_trip:refused'); continue; }
-        if (!departure) Situations.note(upgrade ? 'party:stay_trip:upgrade_left' : 'party:stay_trip:left');
+        if (!departure && !ordinary) { Situations.note('party:stay_trip:refused'); continue; }
+        if (!departure) Situations.note('party:stay_trip:left');
         else if (upgrade) Situations.note('party:stay_trip:upgrade');
         const left = departure ? await LifeState.leaveParty(departure, 'market_break', { ownerHandoff: true })
-            : await LifeState.leaveParty(member, upgrade ? reason : 'bag_full', { ownerHandoff: true });
+            : await LifeState.leaveParty(member, 'bag_full', { ownerHandoff: true });
         if (!left) continue;
         departed.push(left);
         party = BackgroundPartyState.find(party.partyId) || party;

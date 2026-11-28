@@ -172,6 +172,21 @@ async function departureChecks() {
         assert.strictEqual(waiting.stats.partyRequest.clanGoalKey, objective.clanGoalKey);
         assert.deepStrictEqual(stayTrips().filter(row => row[0] === leader), [[leader, 'mbtoken', 'left', 'inventory_capacity'],
             [leader, 'mbtoken', 'return_wait', 'party_gone']], 'the trip to a dissolved party ends traced as a wait');
+
+        // Living Bots: a grade upgrade's trip whose build still hunts the money for the piece (its card's
+        // goal is no gear purchase) keeps its member: no leave, and a party of the minimum stands.
+        const Needs = invoke('GameServer/Bot/Goals/NeedsEvaluator'), realGoal = Needs.goal;
+        const wait = () => Situations.counts().raised['party:stay_trip:upgrade_wait'] || 0, waitBefore = wait();
+        const upgradeParty = await formParty('mbupgrade', 2);
+        const [shopper2] = upgradeParty.ids;
+        Needs.goal = () => ({ type: 'earn_adena', target: { adena: 1500000 }, plan: { kind: 'farm_route' } });
+        try {
+            const kept = await Population.applyPartyStayTrips(upgradeParty.party, [{ characterId: shopper2, reason: 'gear_grade_upgrade' }]);
+            assert.deepStrictEqual([kept.departed.length, kept.dissolved], [0, false], 'nobody leaves on a trip that cannot start');
+            assert.deepStrictEqual(PartyState.find('mbupgrade').memberIds, upgradeParty.ids, 'the party keeps both members');
+            assert.strictEqual(LifeState.cachedState(shopper2).party.partyId, 'mbupgrade');
+            assert.strictEqual(wait(), waitBefore + 1, 'the wait is counted');
+        } finally { Needs.goal = realGoal; }
     } finally {
         Config.decisionTrace = false;
         Trace.stop();
