@@ -51,9 +51,10 @@ const classOf = state => Number(state.stats?.classId || state.classId || 0);
 // budgetBoundary: hears each price compared with the purchase budget as
 // (threshold with the reserve, price, item id): a kept list's capture.
 // buyable: whether a seller offers the item now at a price the wallet pays (a weapon slot's
-// strongest piece of each rank reads it); without it the price estimate stands for one.
+// strongest piece of the worn grade reads it); without it the price estimate stands for one.
+// wornGrade: the grade the bot's own level wears (a preparation's state is the next grade's level).
 function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisitionAllowed = null, progression = null, exchanges = null,
-    budgetBoundary = null, buyable = null) {
+    budgetBoundary = null, buyable = null, wornGrade = null) {
     const Data = invoke('GameServer/DataCache');
     const revision = Sources.revision();
     const role = Planner.roleFor(state);
@@ -75,7 +76,7 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
         const current = replacementWorn(wornFor, slot);
         const owned = current && Data.items && need('../../Item/ItemTemplateIndex').find(Data.items, current.selfId);
         const before = owned ? Planner.itemScore(owned, role, classId) : 0;
-        const efficientByRank = new Map(), strongByRank = Equipment.isWeaponSlot(slot) ? new Map() : null;
+        const efficientByRank = new Map(), strongByRank = wornGrade && !progression?.required && Equipment.isWeaponSlot(slot) ? new Map() : null;
         let affordable = null, above = null, retained = null, exchangeEfficient = null, exchangeStrong = null;
         const cheaper = (a, b) => !b || a.price < b.price || a.price === b.price && a.item.selfId < b.item.selfId;
         const better = (a, b) => !b || a.ratio > b.ratio || a.ratio === b.ratio && cheaper(a, b);
@@ -100,7 +101,7 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
             const rank = String(item.etc?.rank || 'none');
             if (better(row, efficientByRank.get(rank))) efficientByRank.set(rank, row);
             const strong = strongByRank?.get(rank);
-            if (strongByRank && price <= budget && (!strong || score > strong.score
+            if (strongByRank && rank === wornGrade && price <= budget && (!strong || score > strong.score
                 || score === strong.score && cheaper(row, strong)) && (!buyable || buyable(item.selfId))) strongByRank.set(rank, row);
             if (price <= budget && (!affordable || score > affordable.score
                 || score === affordable.score && cheaper(row, affordable))) affordable = row;
@@ -110,11 +111,14 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
         // A price-efficient representative of every usable rank keeps intermediate
         // purchases in the comparison, even when the wallet covers a higher one.
         // Rank nominates alternatives, never a required next purchase.
-        // Living Bots: a weapon slot also nominates the strongest piece of each rank a seller
-        // offers now at a price the wallet pays, beside its cheapest per score: while the bot
-        // prepares for the next grade the strongest overall (`affordable`) is the next grade's.
-        // A level-33 archer holding 5kk weighed only the Light Crossbow, the top D bow, which
-        // nobody sold, and kept its Long Bow while weaker D bows above it were on sale.
+        // Living Bots: a weapon slot also nominates the strongest piece of the grade the bot's
+        // level wears that a seller offers now at a price the wallet pays, beside each rank's
+        // cheapest per score: while the bot prepares for the next grade the strongest overall
+        // (`affordable`) is the next grade's. A level-33 archer holding 5kk weighed only the
+        // Light Crossbow, the top D bow, which nobody sold, and kept its Long Bow while weaker D
+        // bows above it were on sale. Only for a voluntary upgrade: a bot owing a required piece
+        // keeps the required order (its ready first-grade weapon first), and a lower grade's
+        // piece (a D dagger for a level-53 bot owing its C weapon) took the family from the C one.
         for (const row of [retained, ...efficientByRank.values(), affordable, above, exchangeEfficient, exchangeStrong, ...(strongByRank?.values() || [])]) if (row) selected.set(Number(row.item.selfId), row.item);
         // the finalists cap of 8, per slot per review.
         if (Diagnostics.active()) {
@@ -1067,7 +1071,8 @@ function buildProjection(state, ctx, deps) {
         const budgetBoundary = !gearCapture ? null : (threshold, value, id) => gearCapture.budget(id, value <= budgetNow());
         let weighed = false;
         try {
-            for (const [slot, items] of gearCandidates(planningState, ctx, wornFor, acquisitionAllowed, progression, luxury, budgetBoundary, buyableNow)) for (const item of items) {
+            for (const [slot, items] of gearCandidates(planningState, ctx, wornFor, acquisitionAllowed, progression, luxury, budgetBoundary,
+                buyableNow, Planner.gradeForLevel(state.level))) for (const item of items) {
                 if (!Planner.considerable(item, planningState, Planner.roleFor(planningState),
                     Progression.marketOnly?.(state, item, progression) && acquisitionAllowed(item.selfId) ? Planner.gradeForLevel(state.level) : acquisitionRank)) continue;
                 const current = replacementWorn(wornFor, slot);
