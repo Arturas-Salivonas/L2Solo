@@ -757,13 +757,29 @@ async function formingVerdict(members, requested, options) {
 async function createBackgroundParty(members = [], objectiveOverride = null, options = {}) {
     const requested = objectiveOverride || members.map(partyObjectiveForState).find(objective => objective?.priority === 'required');
     if (members.length < Config.partyMinSize) return null;
+    let stronger = null;
     if (!PartyGoalPolicy.verdictFree(requested)) {
         // Judged where the party will hunt: its required objective, else the spot its members'
         // objective names (a preferred request's), never where its first member stands now.
         const ground = requested ? null : members.map(partyObjectiveForState).find(objective => objective?.spotId);
+        const roster = members;
         const verdict = await formingVerdict(members, requested || (ground ? { spotId: ground.spotId } : null), options);
         const accepted = new Set(verdict?.formingAccepted || []);
         members = members.filter(member => accepted.has(Number(member.characterId)));
+        // Living Bots: a roster refused on its asker's ground is judged once more on the strongest
+        // ground a party of its top level takes (PartyRequestPlanner.higherGround: the party
+        // search, up to its party window above): a party gains on ground its members cannot take
+        // alone, where on one bot's own spot it shares the spawns and splits the exp. Taken there,
+        // that ground is the party's objective. Counted party:form:stronger:taken|refused|none.
+        if (verdict && members.length < Config.partyMinSize && !requested && ground?.spotId && Config.partyStrongerGround !== false) {
+            const top = roster.reduce((best, member) => ((Number(member.level) || 1) > (Number(best.level) || 1) ? member : best), roster[0]);
+            const higher = PartyRequestPlanner.higherGround(top, SpotProfiles.ensure(), Date.now(), ground.spotId);
+            const again = higher ? await formingVerdict(roster, { spotId: higher }, options) : null;
+            const yes = new Set(again?.formingAccepted || []);
+            const kept = roster.filter(member => yes.has(Number(member.characterId)));
+            Situations.note(`party:form:stronger:${!higher ? 'none' : kept.length >= Config.partyMinSize ? 'taken' : 'refused'}`);
+            if (kept.length >= Config.partyMinSize) { members = kept; stronger = higher; }
+        }
         // Forming's no (a verdict) closes the roster's requests; a busy or failed worker's none asks again.
         if (members.length < Config.partyMinSize) {
             if (verdict) await options.onRefused?.(); else options.onDeferred?.();
@@ -778,7 +794,9 @@ async function createBackgroundParty(members = [], objectiveOverride = null, opt
         member.stats?.partyRequest?.status === 'open'
         && member.stats?.partyRequest?.priority === 'required'
     )) || members.find((member) => partyObjectiveForState(member)) || leader;
-    const objective = objectiveOverride || partyObjectiveForState(objectiveMember);
+    const held = objectiveOverride || partyObjectiveForState(objectiveMember);
+    // Living Bots: a roster taken on stronger ground hunts there (its objective's spot).
+    const objective = stronger ? { ...(held || { status: 'open', priority: 'preferred' }), spotId: stronger, objectiveKey: `spot:${stronger}` } : held;
     if (objective?.preparationId) members = members.map(s => s.stats?.raidSupplyPreparation?.id === objective.preparationId
         ? { ...s, stats: { ...s.stats, raidSupplyPreparation: null } } : s);
     const timestamp = Date.now();

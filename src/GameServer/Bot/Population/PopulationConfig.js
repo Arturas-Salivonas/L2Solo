@@ -66,6 +66,9 @@ const DEFAULTS = {
     lfpShoutsEnabled: true,
     // LFP listeners: a willing solo bot of the region and level band hears an LFP and may answer it.
     lfpListeners: true,
+    // Stronger ground at forming: a roster refused on its asker's spot is judged again where a
+    // party of its level can hunt (up to its party window above) and forms there when it pays.
+    partyStrongerGround: true,
     // Party mix lessons (Population/PartyMixLessons): bots learn which class mix earns most at a
     // spot and level, recruit by it, and try another mix one choice in partyMixExplore.
     partyMixLessons: true,
