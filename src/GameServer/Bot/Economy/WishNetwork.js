@@ -892,7 +892,9 @@ class WishNetwork {
         }
         const weighted = wishes.map(wish => ({ ...wish,
             valueHours: wish.valueHours * (wish === focused || wish.key.startsWith('stock:') ? 1 : 1 - loyalty) }));
-        const moneyFloor = wealthFloor(hourAdena, wallet);
+        // A character's money floor falls with its fortune (wealthFloor); a clan's treasury keeps
+        // the full floor: a large purse alone makes no dear residence or goal worth its dues.
+        const moneyFloor = individual ? wealthFloor(hourAdena, wallet) : hourAdena > 0 ? 1 / hourAdena : 0;
         const { queue, moneyPrice, available, gap } = moneyQueue(weighted, wallet, refillReserve, moneyFloor);
         const fundingReason = wish => wish.funded ? 'funded' : wish === gap ? 'first_funding_gap'
             : wish.supported === false ? 'unsupported_path' : wish.resolved === false ? 'unresolved_path'
