@@ -50,8 +50,10 @@ function followedGear(state) {
 const classOf = state => Number(state.stats?.classId || state.classId || 0);
 // budgetBoundary: hears each price compared with the purchase budget as
 // (threshold with the reserve, price, item id): a kept list's capture.
+// buyable: whether a seller offers the item now at a price the wallet pays (a weapon slot's
+// strongest piece of each rank reads it); without it the price estimate stands for one.
 function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisitionAllowed = null, progression = null, exchanges = null,
-    budgetBoundary = null) {
+    budgetBoundary = null, buyable = null) {
     const Data = invoke('GameServer/DataCache');
     const revision = Sources.revision();
     const role = Planner.roleFor(state);
@@ -73,7 +75,7 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
         const current = replacementWorn(wornFor, slot);
         const owned = current && Data.items && need('../../Item/ItemTemplateIndex').find(Data.items, current.selfId);
         const before = owned ? Planner.itemScore(owned, role, classId) : 0;
-        const efficientByRank = new Map();
+        const efficientByRank = new Map(), strongByRank = Equipment.isWeaponSlot(slot) ? new Map() : null;
         let affordable = null, above = null, retained = null, exchangeEfficient = null, exchangeStrong = null;
         const cheaper = (a, b) => !b || a.price < b.price || a.price === b.price && a.item.selfId < b.item.selfId;
         const better = (a, b) => !b || a.ratio > b.ratio || a.ratio === b.ratio && cheaper(a, b);
@@ -97,6 +99,9 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
             }
             const rank = String(item.etc?.rank || 'none');
             if (better(row, efficientByRank.get(rank))) efficientByRank.set(rank, row);
+            const strong = strongByRank?.get(rank);
+            if (strongByRank && price <= budget && (!strong || score > strong.score
+                || score === strong.score && cheaper(row, strong)) && (!buyable || buyable(item.selfId))) strongByRank.set(rank, row);
             if (price <= budget && (!affordable || score > affordable.score
                 || score === affordable.score && cheaper(row, affordable))) affordable = row;
             if (price > budget && cheaper(row, above)) above = row;
@@ -105,7 +110,12 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
         // A price-efficient representative of every usable rank keeps intermediate
         // purchases in the comparison, even when the wallet covers a higher one.
         // Rank nominates alternatives, never a required next purchase.
-        for (const row of [retained, ...efficientByRank.values(), affordable, above, exchangeEfficient, exchangeStrong]) if (row) selected.set(Number(row.item.selfId), row.item);
+        // Living Bots: a weapon slot also nominates the strongest piece of each rank a seller
+        // offers now at a price the wallet pays, beside its cheapest per score: while the bot
+        // prepares for the next grade the strongest overall (`affordable`) is the next grade's.
+        // A level-33 archer holding 5kk weighed only the Light Crossbow, the top D bow, which
+        // nobody sold, and kept its Long Bow while weaker D bows above it were on sale.
+        for (const row of [retained, ...efficientByRank.values(), affordable, above, exchangeEfficient, exchangeStrong, ...(strongByRank?.values() || [])]) if (row) selected.set(Number(row.item.selfId), row.item);
         // the finalists cap of 8, per slot per review.
         if (Diagnostics.active()) {
             Diagnostics.count('cap', 'gear_finalists', 'check');
@@ -957,6 +967,15 @@ function buildProjection(state, ctx, deps) {
     };
     const budgetNow = () => Math.max(0, Number(ctx.wallet ?? Funding.budget(state)) - Number(ctx.refillReserve || 0));
     const cashHolds = cost => cost <= Math.max(0, state.adena - ctx.refillReserve);
+    // A seller offers the item now and the wallet pays it with the trip (the comparison
+    // noted as acquisitionAllowed notes its own).
+    const buyableNow = id => {
+        const offer = observedPurchase(id);
+        if (!offer || !(offer.availableUnits >= 1)) return false;
+        const cost = offer.price + offer.tripFees;
+        gearCapture?.cash(cost, cost + positive(ctx.refillReserve), cashHolds(cost));
+        return cashHolds(cost);
+    };
     const Kept = Object.hasOwn(deps, 'keptGear') ? need('./KeptGearCandidates') : null;
     // What the weighing reads of a bot (or of the preparation it plans for):
     // its level, class and role, combat view (its kit profile's key) with the
@@ -1048,7 +1067,7 @@ function buildProjection(state, ctx, deps) {
         const budgetBoundary = !gearCapture ? null : (threshold, value, id) => gearCapture.budget(id, value <= budgetNow());
         let weighed = false;
         try {
-            for (const [slot, items] of gearCandidates(planningState, ctx, wornFor, acquisitionAllowed, progression, luxury, budgetBoundary)) for (const item of items) {
+            for (const [slot, items] of gearCandidates(planningState, ctx, wornFor, acquisitionAllowed, progression, luxury, budgetBoundary, buyableNow)) for (const item of items) {
                 if (!Planner.considerable(item, planningState, Planner.roleFor(planningState),
                     Progression.marketOnly?.(state, item, progression) && acquisitionAllowed(item.selfId) ? Planner.gradeForLevel(state.level) : acquisitionRank)) continue;
                 const current = replacementWorn(wornFor, slot);
@@ -1204,9 +1223,16 @@ function buildProjection(state, ctx, deps) {
         for (const row of gear) { evaluate(row, used); yield row; }
         admission.rounds = gear.length ? 1 : 0;
         const admitted = [], closed = new Set(), union = new Set();
+        // Living Bots: the weapon a bot wears now keeps a seat past the cap while pieces of the
+        // next grade hold seats: they pay from the next grade's level, the weapon from the next
+        // kill. A level-33 archer holding 5kk filled all four with C pieces (Akat Long Bow,
+        // earrings, a ring) for level 40 and hunted on with the weakest D bow.
+        const weaponSeat = () => !closed.has('weapon') && admitted.some(row => row.family.endsWith(':next'))
+            && gear.some(row => row.family === 'weapon' && row.status === 'evaluated');
         for (;;) {
-            if (admitted.length >= GEAR_ROOTS) break;
-            const [winner] = winners(family => !closed.has(family));
+            const spare = admitted.length >= GEAR_ROOTS;
+            if (spare && !weaponSeat()) break;
+            const [winner] = winners(family => !closed.has(family) && (!spare || family === 'weapon'));
             if (!winner) break;
             closed.add(winner.family);
             if ([...winner.keys, winner.node.key].filter(key => !union.has(key)).length + union.size > Network.MAX_NODES) {
@@ -1216,7 +1242,7 @@ function buildProjection(state, ctx, deps) {
             for (const key of winner.keys) union.add(key);
             union.add(winner.node.key);
             admitted.push(winner);
-            if (admitted.length >= GEAR_ROOTS || !winner.claims || admission.rounds >= GEAR_ROUNDS) continue;
+            if (spare || admitted.length >= GEAR_ROOTS && !weaponSeat() || !winner.claims || admission.rounds >= GEAR_ROUNDS) continue;
             const claimed = new Set();
             for (const [id, count] of winner.claims) if (count > (used.get(id) || 0)) claimed.add(`item:${id}`);
             used = new Map(used);
@@ -1461,8 +1487,14 @@ function buildProjection(state, ctx, deps) {
     const byKey = new Map(nodes.map(node => [node.key, node]));
     const rank = key => { const node = byKey.get(key); return positive(node.valueHours)
         / Math.max(1 / 3600, positive(node.price) / Math.max(1, ctx.hunt.perHour) + positive(node.costHours)); };
+    // Living Bots: the weapon a bot wears now (its admitted weapon family) keeps its place in the
+    // roots too. Ranked per Adena, a 1.5M Strengthened Long Bow worth 50 hours to a level-33
+    // archer holding 5kk stood behind four hennas, two enchants and a status piece, and the
+    // roots cap cut it.
+    const weaponRoot = admittedGear.find(row => row.family === 'weapon')?.node.key;
     roots.sort((a, b) => positive(byKey.get(b).progressionPriority) - positive(byKey.get(a).progressionPriority)
         || positive(byKey.get(b).primaryEarning) - positive(byKey.get(a).primaryEarning)
+        || Number(b === weaponRoot) - Number(a === weaponRoot)
         || rank(b) - rank(a) || a.localeCompare(b));
     const cut = Network.admitRoots(roots, byKey, { rootLimit: WISH_ROOTS, nodeLimit: Network.MAX_NODES });
     admission.pending.push(...cut.pending);
