@@ -235,6 +235,24 @@ try {
         assert.equal(healed.kills, 180, 'a healer\'s party rests less');
         assert(healed.exp > pair.exp, 'a healer\'s party levels its fighter sooner');
         assert.equal(healed.deaths, 0, 'a healed fighter does not die of what it takes');
+        // Living Bots: ground a fighter cannot hunt alone (no row below level 23 here) it hunts with
+        // a healer: priced at the row of a bot 3 levels stronger; with another fighter, still none.
+        {
+            const value = Table.value, cycle = Table.cycle;
+            Table.value = (spotId, role, level) => (role === healerRole || level >= 23
+                ? { kills: 100, exp: 1000, adena: 100, loot: 0, shots: 0, potions: 0, deaths: 1 } : null);
+            Table.cycle = (spotId, role, level) => (role === healerRole || level >= 23
+                ? { kph: 100, fight: 12, rest: role === healerRole ? 4 : 12, cap: 1000 } : null);
+            try {
+                const strong = Income.prepare([fighter, cleric], { spots, timestamp: at, objective }).rows.get(990140);
+                assert(strong && strong.kills > 0 && strong.exp > 0, 'a healer brings the fighter onto ground too strong for it alone');
+                assert.equal(strong.deaths, 0, 'healed, it does not die there');
+                assert.equal(Income.prepare([fighter, other], { spots, timestamp: at, objective }).rows.get(990140), undefined,
+                    'two fighters alone: no row there');
+                const far = Income.prepare([{ ...fighter, level: 18 }, cleric], { spots, timestamp: at, objective }).rows.get(990140);
+                assert.equal(far, undefined, 'a healer lends 3 levels, not 5');
+            } finally { Table.value = value; Table.cycle = cycle; }
+        }
         const lower = Income.prepare([fighter, { ...other, level: 10 }], { spots, timestamp: at, objective }).rows;
         assert(lower.get(990140).exp > 4 * lower.get(990141).exp, 'the exp splits by squared level');
         // Its own party's deaths there, once it has fought: a healed fighter that dies is not counted deathless.
