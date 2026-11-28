@@ -195,7 +195,12 @@ function soloRoute(state, spots, timestamp, peers = [], choice = heldSoloRoute(s
     const standalone = soloState(state);
     if (!choice) return null;
     const row = choice.row, share = Hunt.onSpotShare(state);
-    let best = { ...row, income: choice.earning * share, exp: positive(row.exp) * share, deaths: positive(row.deaths) * share,
+    // Living Bots: the solo side's income is its row's on the spot it hunts, as the party side's
+    // is (partyRoute), not the answer's `earning` (the best income its search saw on any spot it
+    // may hunt): a world copy's forming verdicts set a solo side 5-20x its own row's income (and its
+    // economy's measured hunt hour) against the party's real share, and every bot saving for gear
+    // found the party slower.
+    let best = { ...row, income: (Number(row.income) || 0) * share, exp: positive(row.exp) * share, deaths: positive(row.deaths) * share,
         riskHours: positive(row.riskHours) * share, spotId: choice.spot.id,
         travelHours: WalkBack.tripHours(state.loc, choice.spot, state, spots), source: 'solo_route', buffPrice: 0 };
     // At most one physically available provider: compare buying its native
