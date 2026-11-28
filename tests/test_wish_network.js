@@ -201,6 +201,26 @@ assert.ok(Math.abs(wealthy.moneyPrice - WishNetworkModule.WEALTH_MIN_FACTOR / 10
 const saver = network.build({ ...input, inputKey: 'saver-hour', wallet: 20000, hourAdena: 1000 });
 assert.equal(saver.moneyPrice, .001, 'a day of income or less: the full floor');
 assert.ok(Math.abs(WishNetworkModule.wealthFloor(1000, 48000) - 0.0005) < 1e-12, 'two days of income: half the floor');
+// Living Bots: a rich bot whose dearest wish nobody sells (Salamander Skin Mail: craft or drop
+// only) buys the pieces it can, instead of hunting to earn a price it already holds.
+{
+    const unsold = new WishNetwork().build({ ...input, characterId: 7, wallet: 1e7, refillReserve: 0, hourAdena: 25000,
+        inputKey: 'unsold-mail', previous: { focus: null, dormant: [] }, roots: ['power:396:15', 'power:392:10'],
+        nodes: [
+            { key: 'power:396:15', need: 'power', object: { itemId: 396, slot: 15 }, valueHours: 6.4, price: 4.9e5,
+                progressionPriority: 1, paths: [{ requirements: [{ key: 'item:396', amount: 1 }] }] },
+            // No seller: its one path cannot execute (no shop holds it), so the wish is unsupported.
+            { key: 'item:396', object: { itemId: 396 }, price: 4.9e5, paths: [{ kind: 'buy', activity: 'shopping', executable: false,
+                quoted: false, town: 'Giran', itemId: 396, price: 4.9e5, unitPrice: 4.9e5, costHours: .01, availableUnits: 0, tripHours: 0, tripFees: 0 }] },
+            { key: 'power:392:10', need: 'power', object: { itemId: 392, slot: 10 }, valueHours: 2.1, price: 1.2e5,
+                progressionPriority: 1, paths: [{ requirements: [{ key: 'item:392', amount: 1 }] }] },
+            { key: 'item:392', object: { itemId: 392 }, price: 1.2e5, paths: [{ kind: 'buy', activity: 'shopping', executable: true,
+                quoted: true, town: 'Gludio', itemId: 392, price: 119880, unitPrice: 119880, costHours: .01, availableUnits: 1,
+                tripHours: 0, tripFees: 0 }] }],
+        moneyPaths: [{ activity: 'hunting', incomePerHour: 25000 }] });
+    assert.notEqual(unsold.activity?.funding, true, `no hunting for a price it holds (${unsold.activity?.key})`);
+    assert.equal(unsold.activity?.rootKey, 'power:392:10', 'it buys the piece a shop sells');
+}
 
 const eventInput = { actorKey: 'character:77', characterId: 77, inputKey: 'event:1', decisionSeq: 1,
     activityLeaf: 0, wallet: 10000, hourAdena: 100, persona: { traits: { commitment: 0 } },

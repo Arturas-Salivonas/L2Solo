@@ -962,7 +962,10 @@ class WishNetwork {
             const shortfall = Math.max(0, unfunded.price - available);
             // A missing seller is not a cash deficit. With its price already
             // covered, earning more cannot advance this acquisition.
-            if (!shortfall && byKey.get(unfunded.key)?.personalAcquisition) continue;
+            // Living Bots: for any root, not only a personal acquisition: a gear piece nobody sells
+            // (Salamander Skin Mail, craft or drop only) took a bot holding 10kk hunting for money at
+            // a one-minute effort and the piece's whole value, over the funded pieces it could buy.
+            if (!shortfall) continue;
             const key = `money:${unfunded.key}:${path.activity}:${path.object || ''}`;
             // A bag can pay part of this gap once. It does not establish an
             // hourly income or promise the entire purchase after more time.
