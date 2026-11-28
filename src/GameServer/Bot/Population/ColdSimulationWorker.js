@@ -1076,6 +1076,12 @@ tables.watch('memory', {
     put: (key, row) => { kernel?.interactionMemory.accept(row); },
     remove() {}
 }, { retain: false });
+// Living Bots: what party mixes earned where (main's PartyMixLessons), for party comparisons.
+tables.watch('party_mix', {
+    reset: () => require('./PartyMixLessons').replace([]),
+    put: (_key, row) => require('./PartyMixLessons').accept(row),
+    remove() {}
+}, { retain: false });
 tables.watch('clan_wars', {
     reset: () => kernel?.interactionMemory.clanWars.replace([]),
     put: (_key, row) => kernel?.interactionMemory.clanWars.accept(row),

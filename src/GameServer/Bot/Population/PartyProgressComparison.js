@@ -161,6 +161,31 @@ function partyRoute(state, hour, spot, values) {
         riskHours: positive(row.riskHours) * share };
 }
 
+// Living Bots: the party side's forecast against what parties of this mix really earned on
+// this spot at this level (PartyMixLessons: exp and deaths per member-hour). The spot table
+// simulates no party kit, so a healer's party is forecast low: the lesson's exp and its
+// deaths take over as its hours grow (all of it from LESSON_FULL_HOURS). Income stays the
+// forecast's: the lesson's Adena counts no drops.
+const LESSON_FULL_HOURS = 4;
+function roleOf(member) {
+    if (member?.party?.role || member?.stats?.role) return invoke('GameServer/Bot/Population/BackgroundPartyComposition').roleForState(member);
+    return Roles.isHealer(member) ? 'healer' : 'dps'; // a reference partner (partnerFor) holds no role
+}
+function calibrated(route, members, spotId) {
+    if (!route || spotId == null) return route;
+    let lesson = null;
+    try {
+        lesson = require('./PartyMixLessons').lesson(spotId, Math.max(...members.map(member => positive(member.level) || 1)), members.map(roleOf));
+    } catch { lesson = null; }
+    if (!lesson) return route;
+    const weight = Math.min(1, lesson.hours / LESSON_FULL_HOURS);
+    const deaths = positive(route.deaths);
+    return { ...route, lesson: weight,
+        exp: (1 - weight) * positive(route.exp) + weight * lesson.exp,
+        riskHours: deaths > 0 ? positive(route.riskHours) * ((1 - weight) + weight * lesson.deaths / deaths) : positive(route.riskHours),
+        deaths: (1 - weight) * deaths + weight * lesson.deaths };
+}
+
 // choice: the member's held solo route when its caller already read it. The row's
 // hour on the spot (its own samples, its crowd, its belief bias and death price,
 // SpotEconomics) at the bot's time on the spot (onSpot): exp, income and the time
@@ -474,7 +499,7 @@ function compare(state, peers, options = {}) {
     const held = options.solo?.has(id) ? options.solo.get(id) : heldSoloRoute(state, prepared.spots, prepared.timestamp,
         hour ? reader() : null);
     const solo = soloRoute(state, prepared.spots, prepared.timestamp, peers, held);
-    const party = hour ? partyRoute(state, hour, prepared.spot, reader()) : null;
+    const party = hour ? calibrated(partyRoute(state, hour, prepared.spot, reader()), members, prepared.spot?.id) : null;
     const materialParty = Material.isObjective(options.objective);
     const agreement = materialParty ? options.party?.stats?.agreement || Material.agreement(members, options.objective)
         : options.party?.stats?.agreement;
@@ -508,4 +533,4 @@ function compare(state, peers, options = {}) {
     return { ...answer, at: prepared.timestamp, soloSource: solo?.source || null, partySource: party?.source || null };
 }
 
-module.exports = { compare, prepare, evaluate, levelHours, partyLean, partnerFor, heldSoloRoute, soloRoute, itemHours, soloItemRouteHours, focusedItem, goalOf, soloGoalHours, rosterKey, soloState };
+module.exports = { compare, prepare, evaluate, levelHours, partyLean, partnerFor, calibrated, roleOf, heldSoloRoute, soloRoute, itemHours, soloItemRouteHours, focusedItem, goalOf, soloGoalHours, rosterKey, soloState };

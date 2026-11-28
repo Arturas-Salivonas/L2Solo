@@ -85,6 +85,33 @@ invoke('GameServer/Bot/Population/PopulationConfig').partyMixLessons = false;
 assert.strictEqual(Reloaded.reader({ spotId: 'cruma', level: 22 }), null, 'switched off');
 invoke('GameServer/Bot/Population/PopulationConfig').partyMixLessons = true;
 
+// The solo-vs-party comparison reads what such a party really earned: the party side's forecast
+// moves to the lesson's exp and deaths as its hours grow (all of it from 4 member-hours).
+{
+    const Compare = require('../src/GameServer/Bot/Population/PartyProgressComparison');
+    Reloaded.add('field', 30, 'dps1+healer1', 2, { exp: 6000, adena: 0, deaths: 0 }, at);
+    const asker = { level: 32, stats: { role: 'dps' } };
+    const partner = { level: 32 }; // a reference partner: no role held, a healer by class
+    const realHealer = invoke('GameServer/Bot/AI/BotRoles').isHealer;
+    invoke('GameServer/Bot/AI/BotRoles').isHealer = state => state === partner;
+    try {
+        assert.strictEqual(Compare.roleOf(partner), 'healer', 'a reference partner reads as its line');
+        const forecast = { exp: 1000, deaths: 0.2, riskHours: 0.4, income: 5000 };
+        const half = Compare.calibrated(forecast, [asker, partner], 'field');
+        assert.strictEqual(half.exp, 0.5 * 1000 + 0.5 * 3000, 'two member-hours of 3000 exp an hour: half its weight');
+        assert.ok(Math.abs(half.riskHours - 0.2) < 1e-9, 'no deaths there: half the forecast risk');
+        assert.strictEqual(half.income, 5000, 'income stays the forecast');
+        Reloaded.add('field', 30, 'dps1+healer1', 4, { exp: 12000, adena: 0, deaths: 0 }, at);
+        assert.strictEqual(Compare.calibrated(forecast, [asker, partner], 'field').exp, 3000, 'six member-hours: the lesson alone');
+        assert.strictEqual(Compare.calibrated(forecast, [asker, partner], 'elsewhere'), forecast, 'no lesson at that spot: the forecast');
+        assert.strictEqual(Compare.calibrated(forecast, [asker, asker], 'field'), forecast, 'another mix: the forecast');
+    } finally { invoke('GameServer/Bot/AI/BotRoles').isHealer = realHealer; }
+    // The worker's copy: main's rows, as the table sends them.
+    Reloaded.replace([{ spot: 'w', band: 20, mix: 'dps2', hours: 3, exp: 300, adena: 0, deaths: 0, at }]);
+    assert.strictEqual(Reloaded.lesson('w', 21, ['dps', 'dps']).exp, 100);
+    assert.strictEqual(Reloaded.lesson('field', 32, ['dps', 'healer']), null, 'a replaced table holds only what it got');
+}
+
 // Lone wolves: a loner with no clan takes a party only when it is far better; a clan brings it in.
 const Progress = require('../src/GameServer/Bot/Population/PartyProgressComparison');
 const base = BotPersona.generate({ characterId: 5 });

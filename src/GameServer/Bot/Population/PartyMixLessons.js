@@ -11,11 +11,16 @@
 // skipped when the mix without it clearly earned more. One recruit choice in EXPLORE tries
 // another mix, so the lessons keep growing. A row needs MIN_HOURS of member-hours before it
 // counts. Kept across restarts (and bot wipes) beside the world database (tmp/nodel2.party-mix.json), at most MAX_ROWS rows.
-// Main only. [BotPopulation] partyMixLessons, partyMixExplore.
+// Main records and keeps them; the background worker holds a copy (the 'party_mix' table,
+// ColdTableChannel, sent at each save) for its party comparisons (PartyProgressComparison:
+// the party side of the solo-vs-party question reads what such a party really earned).
+// [BotPopulation] partyMixLessons, partyMixExplore.
 
 const fs = require('fs');
 const nodePath = require('path');
+const { isMainThread } = require('node:worker_threads');
 const Config = require('./PopulationConfig');
+const TABLE = 'party_mix';
 
 const MAX_ROWS = 4000;
 const MIN_HOURS = 1;            // member-hours before a row counts
@@ -27,6 +32,7 @@ const BAND = 5;
 const rows = new Map();          // key -> { spot, band, mix, hours, exp, adena, deaths, at }
 const last = new Map();          // characterId -> { at, exp, adena, deaths, partyId }
 let loaded = false, dirty = false, timer = null;
+const changedKeys = new Set();   // rows changed since the worker last got them
 
 // Beside the world database (tmp/nodel2.party-mix.json): a test's own database has its own.
 function file() {
@@ -37,14 +43,16 @@ function file() {
 function load() {
     if (loaded) return;
     loaded = true;
+    if (!isMainThread) return; // the worker's rows come from main's table
     try {
         const saved = JSON.parse(fs.readFileSync(file(), 'utf8'));
         for (const row of Array.isArray(saved?.rows) ? saved.rows : []) if (row?.spot && row.mix) rows.set(keyOf(row.spot, row.band, row.mix), row);
     } catch { /* none yet */ }
 }
 function save() {
-    if (!dirty) return;
+    if (!dirty || !isMainThread) return;
     dirty = false;
+    publish();
     try {
         const target = file(), temp = `${target}.tmp`;
         fs.mkdirSync(nodePath.dirname(target), { recursive: true });
@@ -116,7 +124,42 @@ function add(spot, band, mix, hours, gained, now = Date.now()) {
     for (const name of ['hours', 'exp', 'adena', 'deaths']) row[name] *= keep;
     row.hours += hours; row.exp += gained.exp; row.adena += gained.adena; row.deaths += gained.deaths; row.at = now;
     dirty = true;
+    changedKeys.add(key);
     return true;
+}
+
+// Main: the rows changed since the last save go to the worker's copy.
+function channel() { return require('./ColdTableChannel').shared; }
+function publish() {
+    for (const key of changedKeys) {
+        const row = rows.get(key);
+        if (row) channel().changed(TABLE, () => ({ ...row }));
+    }
+    changedKeys.clear();
+}
+if (isMainThread) {
+    try {
+        channel().register(TABLE, { key: row => keyOf(row.spot, row.band, row.mix),
+            allRows: () => { load(); return [...rows.values()].map(row => ({ ...row })); } });
+    } catch (error) { invoke('FailureLog')?.note?.('party_mix.register', error); }
+}
+// The worker: main's rows, as they come ('party_mix' watch, ColdSimulationWorker).
+function accept(row) {
+    if (row?.spot && row.mix) rows.set(keyOf(row.spot, row.band, row.mix), row);
+}
+function replace(list = []) {
+    rows.clear();
+    for (const row of list) accept(row);
+}
+
+// What parties of this mix earned at this spot and band, per member-hour, or null (no row
+// with MIN_HOURS yet, or switched off). roles: the members' roles (BackgroundPartyComposition).
+function lesson(spot, level, roles) {
+    if (Config.partyMixLessons === false || spot == null) return null;
+    load();
+    const row = rows.get(keyOf(String(spot), bandOf(level), mixOf(roles)));
+    if (!row || !(row.hours >= MIN_HOURS)) return null;
+    return { exp: row.exp / row.hours, adena: row.adena / row.hours, deaths: row.deaths / row.hours, hours: row.hours };
 }
 
 // The known mixes at a spot and band, each scored against the others there: its exp and its
@@ -151,5 +194,5 @@ function start() {
 }
 function stop() { clearInterval(timer); timer = null; save(); }
 
-module.exports = { committed, add, known, reader, mixOf, bandOf, start, stop, save, MIN_HOURS,
+module.exports = { committed, add, known, reader, lesson, accept, replace, mixOf, bandOf, start, stop, save, TABLE, MIN_HOURS,
     _reset() { rows.clear(); last.clear(); loaded = true; dirty = false; } };
