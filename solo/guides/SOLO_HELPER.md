@@ -1,6 +1,6 @@
-# Solo Helper for L2Solo: 1-hour buffs, Adena and class change on Alt+B
+# Solo Helper for L2Solo: 1-hour buffs, teleports, Adena and class change on Alt+B
 
-Playing [L2Solo](https://github.com/pmbstyle/L2Solo) on your own and tired of running back to town for buffs? Solo Helper turns **Alt+B** into a full-width helper window with every C4 buff, one-click presets, an Adena tab and a Class tab. It's a small add-on for your own server. It stays in Chronicle 4: real C4 skills, values and icons, and C4's 20 buff slots by default (you can raise them to 28).
+Playing [L2Solo](https://github.com/pmbstyle/L2Solo) on your own and tired of running back to town for buffs? Solo Helper turns **Alt+B** into a full-width helper window with every C4 buff, one-click presets, a Teleport tab, an Adena tab and a Class tab. It's a small add-on for your own server. It stays in Chronicle 4: real C4 skills, values and icons, and C4's 20 buff slots by default (you can raise them to 28).
 
 ![Solo Helper on Alt+B](https://raw.githubusercontent.com/Arturas-Salivonas/L2Solo/solo/solo/guides/solo-helper.png)
 
@@ -20,9 +20,16 @@ Playing [L2Solo](https://github.com/pmbstyle/L2Solo) on your own and tired of ru
 
   As in C4, the two Queen buffs replace each other, and so do the two Seraphim buffs.
 - **One-click presets:** Tank, Fighter, Mage, Support and My set (your own saved list).
-- **Every buff lasts 60 minutes** and survives a relog or a server restart: the time left is kept while you're offline, as in C4. Active buffs show in green with the minutes left.
+- **Every buff lasts 60 minutes** and survives a relog or a server restart: the time left is kept while you're offline, as in C4. Active buffs show in green with the minutes left and a red **Remove** to take one off.
 - **Buttons:** Full HP/MP/CP (your servitor's HP and MP too), Save my set, Buff servitor (when your summon is out) and Clear buffs (debuffs stay).
 - **Buff slots:** 20 as in C4, or up to 28 with the `buffSlots` setting. Bots keep 20. When you're full, a new buff replaces your oldest.
+
+**Teleport tab**
+- **Every place a C4 gatekeeper sends you to**, from anywhere: 15 towns, 6 places (Ivory Tower, Giran Harbor, the Coliseum and more) and 52 hunting grounds. The same landing points as the gatekeepers.
+- **Hunting grounds by recommended level:** Lv 1-20, 20-30, 30-40, 40-50, 50-60 and 60+, each with its mobs' levels (Langk Lizardman Dwelling Lv 19-22, Plains of the Lizardmen Lv 36-38, Dragon Valley Lv 54-56). The tab opens on your level's page.
+- **As at a gatekeeper:** no teleport while dead, in combat, casting, with karma, in a private store, trade or duel, or while fighting in Last Hero.
+- **Free,** or the C4 gatekeeper fee with `teleportFree = false`.
+- Only C4 gatekeeper destinations: places no C4 gatekeeper goes to (Cruma Tower, Tanor Canyon) are walked to, as in C4.
 
 **Adena tab**
 
@@ -41,6 +48,7 @@ Playing [L2Solo](https://github.com/pmbstyle/L2Solo) on your own and tired of ru
 
 **Chat commands**
 - `.buffer` opens the window.
+- `.teleport` or `.tp` opens the Teleport tab.
 - `.class` opens the Class tab.
 - `.adena 5kk` adds Adena straight away, and `.adena` alone opens the Adena tab.
 
@@ -171,9 +179,11 @@ window = board        ; chat = a small chat window instead of the full board
 adena = true          ; false hides the Adena tab and turns off .adena
 classChange = true    ; false hides the Class tab and turns off .class
 buffSlots = 20        ; your buff slots, 20 (C4) to 28; bots keep 20
+teleport = true       ; false hides the Teleport tab and turns off .teleport
+teleportFree = true   ; false = each teleport costs the C4 gatekeeper fee
 ```
 
-Don't want free Adena? Set `adena = false`. Rather do the class quests? Set `classChange = false`.
+Don't want free Adena? Set `adena = false`. Rather do the class quests? Set `classChange = false`. Rather pay for teleports? Set `teleportFree = false`.
 
 ## Remove it
 

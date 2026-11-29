@@ -8,8 +8,11 @@
 //   adena       = true    false hides the Adena tab and turns off .adena
 //   classChange = true    false hides the Class tab and turns off .class
 //   buffSlots   = 20      your buff slots, 20 (C4) to 28; bots keep 20
+//   teleport    = true    false hides the Teleport tab and turns off .teleport
+//   teleportFree = true   false charges the C4 gatekeeper fee for each teleport
 
-const DEFAULTS = Object.freeze({ enabled: true, altB: true, buffMinutes: 60, window: 'board', adena: true, classChange: true, buffSlots: 20 });
+const DEFAULTS = Object.freeze({ enabled: true, altB: true, buffMinutes: 60, window: 'board', adena: true, classChange: true, buffSlots: 20,
+    teleport: true, teleportFree: true });
 const MIN_SLOTS = 20;
 const MAX_SLOTS = 28;
 
@@ -33,7 +36,9 @@ function config() {
         window: String(raw.window || '').trim().toLowerCase() === 'chat' ? 'chat' : 'board',
         adena: flag(raw.adena, DEFAULTS.adena),
         classChange: flag(raw.classChange, DEFAULTS.classChange),
-        buffSlots: slots(raw.buffSlots)
+        buffSlots: slots(raw.buffSlots),
+        teleport: flag(raw.teleport, DEFAULTS.teleport),
+        teleportFree: flag(raw.teleportFree, DEFAULTS.teleportFree)
     };
 }
 

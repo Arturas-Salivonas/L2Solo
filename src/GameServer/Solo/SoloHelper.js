@@ -3,8 +3,8 @@
 // Solo Helper (fork-only, branch mine/solo-buffer): Alt+B for the one real player.
 //
 // A full-width Community Board window with tabs along the top. Buffer is the
-// first tab (SoloBuffer.js), Adena the second (SoloAdena.js), Class the third
-// (SoloClass.js); Market Board opens
+// first tab (SoloBuffer.js), Teleport the second (SoloTeleport.js), then Adena
+// (SoloAdena.js) and Class (SoloClass.js); Market Board opens
 // upstream's board window, which Alt+B used to open. A new tool is a TABS row plus
 // a branch in handleBoard().
 //
@@ -20,6 +20,8 @@ const WIDTH = Style.WIDTH;
 const ROOT = '_bbssolo';
 const TABS = Object.freeze([
     { id: 'buff', label: 'Buffer' },
+    // The C4 gatekeeper destinations, towns and hunting grounds by level (SoloTeleport.js).
+    { id: 'tp', label: 'Teleport', enabled: () => config().teleport },
     { id: 'adena', label: 'Adena', enabled: () => config().adena },
     { id: 'class', label: 'Class', enabled: () => config().classChange },
     // Only when the Last Hero event (branch feat/last-hero) is installed: its own window, as a tab.
@@ -34,6 +36,7 @@ const TOP_BYPASSES = Object.freeze([
 ]);
 
 const buffer = () => require('./SoloBuffer');
+const teleport = () => require('./SoloTeleport');
 const adena = () => require('./SoloAdena');
 const classes = () => require('./SoloClass');
 let heroWindow;
@@ -51,17 +54,23 @@ function lastHero() {
 const tabs = () => TABS.filter((tab) => !tab.enabled || tab.enabled());
 const market = (session) => invoke('GameServer/AfkTrade/PlayerBoardWindow').open(session);
 
+// The "Solo Helper" title keeps this much; with six tabs their cells narrow (to no less
+// than the 83 the client draws a button at) so the row still fits the window.
+const TITLE_WIDTH = 90;
+const tabCell = () => Math.max(Style.BUTTON_WIDTH + 2, Math.min(Style.BUTTON_CELL, Math.floor((WIDTH - TITLE_WIDTH) / tabs().length)));
+
 function tabBar(activeId) {
+    const width = tabCell();
     const cells = tabs().map((tab) => {
         const fore = tab.id === activeId ? Html.TEXTURE.defaultButtonDown : Html.TEXTURE.defaultButton;
-        return `<td width=${Style.BUTTON_CELL} align=center><button value="${tab.label}" action="bypass ${ROOT} ${tab.id}" width=${Style.BUTTON_WIDTH} height=21 `
+        return `<td width=${width} align=center><button value="${tab.label}" action="bypass ${ROOT} ${tab.id}" width=${Style.BUTTON_WIDTH} height=21 `
             + `back="${Html.TEXTURE.defaultButtonDown}" fore="${fore}"></td>`;
     }).join('');
     return cells;
 }
 
 function chrome(activeId, body) {
-    const tabsWidth = tabs().length * Style.BUTTON_CELL;
+    const tabsWidth = tabs().length * tabCell();
     return '<html><body><br><center>'
         + `<table width=${WIDTH}><tr>`
         + `<td width=${WIDTH - tabsWidth} height=30>${Html.font('Solo Helper', Html.COLOR.title)}</td>`
@@ -79,6 +88,10 @@ function sendBoard(session, html) {
 
 function showBuffer(session, state = {}) {
     return sendBoard(session, chrome('buff', buffer().boardBody(session, state)));
+}
+
+function showTeleport(session, state = {}) {
+    return sendBoard(session, chrome('tp', teleport().boardBody(session, state)));
 }
 
 function showAdena(session, state = {}) {
@@ -106,6 +119,10 @@ function handleBoard(session, args = []) {
     const [tab = 'buff', action = '', ...rest] = args.map((value) => String(value || '').toLowerCase());
     const arg = rest.join(' ');
     if (tab === 'market') return market(session);
+    if (tab === 'tp' && config().teleport) {
+        const actor = session.actor;
+        return teleport().act(session, action, arg).then((state) => (session.actor === actor ? showTeleport(session, state) : null));
+    }
     if (tab === 'adena' && config().adena) {
         const actor = session.actor;
         return adena().act(session, action, arg).then((state) => (session.actor === actor ? showAdena(session, state) : null));
@@ -136,6 +153,7 @@ function command(session, text) {
     if (line === '.buffer') { open(session); return true; }
     if (line === '.class' && config().classChange) { showClass(session); return true; }
     if (line === '.lasthero' && lastHero()) { showHero(session); return true; }
+    if (config().teleport && teleport().command(line)) { showTeleport(session); return true; }
     if (!config().adena) return false;
     const handled = adena().command(session, line);
     if (handled === 'open') { showAdena(session); return true; }
