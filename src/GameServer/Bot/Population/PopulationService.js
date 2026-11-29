@@ -3426,6 +3426,13 @@ const PopulationService = {
         // A bot due for over a minute is not normal (user 2026-10-17): name it
         // and say why it waits, one line per summary.
         const queue = summary.coldQueue || {};
+        // Living Bots: a playing bot nothing resolved for half an hour of uptime, named with its party.
+        if (queue.stalled > 0 && queue.stalledOldest) {
+            const bot = queue.stalledOldest;
+            console.info('BotPopulation :: stalled %d bot(s), longest %s(%d) %s, nothing resolved it for %dm%s',
+                queue.stalled, bot.name, bot.characterId, bot.activity, Math.round((Date.now() - bot.lastResolvedAt) / 60000),
+                bot.partyId ? ` (party ${bot.partyId})` : '');
+        }
         if (queue.oldest && queue.oldestAgeMs >= 60000) {
             const bot = queue.oldest, at = Date.now();
             const reason = ColdSimulationCoordinator.overdueReason(bot.characterId);

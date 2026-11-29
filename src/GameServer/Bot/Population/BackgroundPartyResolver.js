@@ -227,6 +227,16 @@ const BackgroundPartyResolver = {
         timestamp = Date.now(), episodeId = null, assessRelationship = null, raidOwner = null }) {
         const meeting = BackgroundPartyResolver.resolveMeetingLifecycle({ party, members, timestamp, episodeId, assessRelationship });
         if (meeting) return meeting;
+        // Living Bots: a party with members and no ground to hunt dissolves, its members released to
+        // their own lives. It waited a minute and again, resolving nobody, for as long as the server
+        // ran (two parties formed with their leaders in town: two days).
+        if (party && members?.length && !spot) {
+            return { memberResults: members.map(state => ({ state, result: { patch: {}, events: [],
+                materialize: { exp: 0, sp: 0, adena: 0, items: [] }, nextResolveAt: timestamp + 1000 } })),
+                atomic: true, events: [], nextResolveAt: null, partyPatch: { status: 'dissolved', nextResolveAt: null,
+                    stats: { partyBreakReason: 'party_spot_missing', lastResolveAt: timestamp } },
+                debug: { reason: 'party_spot_missing', fights: 0, wins: 0 } };
+        }
         if (!party || !members?.length || !spot) {
             return {
                 memberResults: [],
