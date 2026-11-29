@@ -371,6 +371,23 @@ const options = (values) => { global.options.default.LastHero = values; };
     assert.ok(page.length < 9000, 'the board body leaves room for the Solo Helper tabs');
     assert.ok(page.includes('bypass _bbssolo hero start'), 'board Start now');
     assert.ok(!page.includes('bgcolor'), 'no grey panels on the board');
+    // The board window does not scroll: the hero and the most kills share one row, and the list
+    // stops at the last 5 winners though the store keeps 10.
+    {
+        const store = Store.read();
+        const saved = store.history;
+        store.history = Array.from({ length: 10 }, (_, i) => ({
+            at: Date.now() - (i + 1) * 7200000, winner: { name: `Winner${i}`, level: 20, classId: 0 }, you: null, mode: 'simulated',
+            topKills: i ? [] : [1, 2, 3, 4, 5].map((n) => ({ name: `Killer${n}`, kind: 'bot', kills: 10 - n }))
+        }));
+        const full = Window.boardBody(player);
+        store.history = saved;
+        assert.ok(full.includes('Last 5 winners'), 'the list says how many it shows');
+        assert.deepStrictEqual([...Array(10).keys()].filter((i) => full.includes(`Winner${i}<`)), [0, 1, 2, 3, 4], 'the last 5 winners, newest first');
+        assert.ok(/<tr>(?:(?!<\/tr>).)*The Hero(?:(?!<\/tr>).)*Most kills - last event/.test(full), 'the hero and the most kills share one row');
+        assert.ok(full.includes('Killer5'), 'all five of the most kills');
+        assert.ok(full.length < 9000, 'a full board still leaves room for the Solo Helper tabs');
+    }
     assert.strictEqual(Window.short(10000000), '10kk');
     assert.strictEqual(Window.short(1500000), '1.5kk');
 

@@ -99,19 +99,48 @@ function tiles(view) {
     return `<table width=${WIDTH}><tr>${cells}</tr></table>`;
 }
 
-function heroRow(view) {
-    const hero = view.hero;
-    if (!hero) {
-        return `<table width=${WIDTH}><tr><td width=6></td><td width=38 height=40><img src="${EVENT_ICON}" width=32 height=32></td>`
-            + `<td width=566 align=left>${soft('No Last Hero yet. Win one and you glow.')}</td></tr></table>`;
-    }
-    return `<table width=${WIDTH}><tr><td width=6></td><td width=38 height=40><img src="${EVENT_ICON}" width=32 height=32></td>`
-        + `<td width=386 align=left>${Html.font(hero.name, Html.COLOR.ok)}<br1>${soft(`Lv ${hero.level} ${className(hero.classId)}`)}</td>`
-        + `<td width=180 align=right>${soft(`won ${ago(hero.at)}`)}<br1>${soft('glows until the next winner')}</td></tr></table>`;
+// The Hero and the last event's most kills side by side, so the last 5 winners still fit under
+// them: the C4 board window does not scroll (one above the other, rows 4 and 5 fell off the
+// bottom, seen in game on 2026-11-29).
+const LEFT = 305;
+const RIGHT = WIDTH - LEFT;
+
+function twoHeadings(left, right) {
+    return `<br><table width=${WIDTH}><tr><td width=6></td><td width=${LEFT - 6} align=left>${Html.font(left, Html.COLOR.title)}</td>`
+        + `<td width=${RIGHT} align=left>${Html.font(right, Html.COLOR.title)}</td></tr></table>`
+        + `<img src="L2UI.SquareGray" width=${WIDTH} height=1><br1>`;
 }
 
+function heroCell(view) {
+    const hero = view.hero;
+    const icon = `<td width=6></td><td width=38 height=40><img src="${EVENT_ICON}" width=32 height=32></td>`;
+    if (!hero) {
+        return `<table width=${LEFT}><tr>${icon}<td width=${LEFT - 44} align=left>${soft('No Last Hero yet.')}<br1>${soft('Win one and you glow.')}</td></tr></table>`;
+    }
+    return `<table width=${LEFT}><tr>${icon}`
+        + `<td width=${LEFT - 44} align=left>${Html.font(hero.name, Html.COLOR.ok)}<br1>${soft(`Lv ${hero.level} ${className(hero.classId)}`)}</td></tr>`
+        + `<tr><td width=6></td><td width=38></td><td width=${LEFT - 44} align=left>${soft(`won ${ago(hero.at)}`)}<br1>${soft('glows until the next winner')}</td></tr></table>`;
+}
+
+// The last event's most kills, one per row: rank, name (you in green), kills.
+function topCell(view) {
+    const top = view.history?.[0]?.topKills || [];
+    if (!top.length) return `<table width=${RIGHT}><tr><td width=${RIGHT} align=left height=18>${soft('No kills yet.')}</td></tr></table>`;
+    const rows = top.map((entry, index) => `<tr><td width=30 align=left height=18>${Html.font(`${index + 1}.`, Html.COLOR.title)}</td>`
+        + `<td width=165 align=left>${Html.font(entry.name, entry.kind === 'player' ? Html.COLOR.ok : 'FFFFFF')}</td>`
+        + `<td width=${RIGHT - 195} align=left>${soft(`${entry.kills} kill${entry.kills === 1 ? '' : 's'}`)}</td></tr>`).join('');
+    return `<table width=${RIGHT}>${rows}</table>`;
+}
+
+function lastEventRow(view) {
+    return twoHeadings('The Hero', 'Most kills - last event')
+        + `<table width=${WIDTH}><tr><td width=${LEFT} valign=top>${heroCell(view)}</td><td width=${RIGHT} valign=top>${topCell(view)}</td></tr></table>`;
+}
+
+const WINNERS_SHOWN = 5;
+
 function historyTable(view) {
-    const entries = (view.history || []).slice(0, 5);
+    const entries = (view.history || []).slice(0, WINNERS_SHOWN);
     if (!entries.length) {
         return `<table width=${WIDTH}><tr><td width=6></td><td width=604 align=left height=22>${soft('No events yet.')}</td></tr></table>`;
     }
@@ -129,23 +158,12 @@ function historyTable(view) {
     return `<table width=${WIDTH}>${head}${rows}</table>`;
 }
 
-// The last event's most kills, one per row: rank, name (you in green), kills.
-function topTable(view) {
-    const top = view.history?.[0]?.topKills || [];
-    const rows = top.map((entry, index) => `<tr><td width=6></td><td width=30 align=left height=18>${Html.font(`${index + 1}.`, Html.COLOR.title)}</td>`
-        + `<td width=300 align=left>${Html.font(entry.name, entry.kind === 'player' ? Html.COLOR.ok : 'FFFFFF')}</td>`
-        + `<td width=274 align=left>${soft(`${entry.kills} kill${entry.kills === 1 ? '' : 's'}`)}</td></tr>`).join('');
-    return `<table width=${WIDTH}>${rows}</table>`;
-}
-
 function boardBody(session, state = {}) {
     const view = LastHero.status(session);
-    const top = view.history?.[0]?.topKills?.length ? heading('Most kills - last event') + topTable(view) : '';
     return statusRow(view, state.message)
         + heading('How it works') + tiles(view)
-        + heading('The Hero') + heroRow(view)
-        + top
-        + heading('Last results') + historyTable(view);
+        + lastEventRow(view)
+        + heading(`Last ${WINNERS_SHOWN} winners`) + historyTable(view);
 }
 
 // Board action: resolves { message } for boardBody.

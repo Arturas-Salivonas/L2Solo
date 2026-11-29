@@ -29,7 +29,7 @@ An automatic PvP event for [L2Solo](https://github.com/pmbstyle/L2Solo). Every t
 
 12. **Ten seconds later everyone goes back** where they came from, with full HP, MP and CP and the buffs they had before the event.
 
-![Alt+B > Last Hero: the hero, the most kills, the last results](https://raw.githubusercontent.com/Arturas-Salivonas/L2Solo/feat/last-hero/solo/guides/last-hero-tab.png)
+![Alt+B > Last Hero: the hero beside the most kills, then the last 5 winners](https://raw.githubusercontent.com/Arturas-Salivonas/L2Solo/feat/last-hero/solo/guides/last-hero-tab.png)
 
 
 **Nothing is lost.** No EXP loss, no item drops, no karma, no PvP count. Outsiders can't touch fighters, and fighters can't touch outsiders.
