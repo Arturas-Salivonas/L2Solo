@@ -101,6 +101,9 @@ Double-click it to open the browser launcher and start the server at your last r
 
 ## Changelog
 
+### 2026-11-29
+- **Living Bots:** a bot that can wear C but is hours of farming away from a C weapon buys a clearly better D weapon to get by (a level-45 archer swaps its Long Bow for a 1M Gastraphetes), then saves on for C.
+
 ### 2026-11-28
 - **Living Bots:** rich bots buy better gear: a party member that can pay for a better piece of its grade goes to town for it on a return ticket while its party hunts on (a level-22 mage with 5M went from no-grade gear to a full D set), and stays with its party when its own plan still saves the money; a bot saving for its next grade still buys the best weapon of its grade on sale (a level-33 archer with 5.4M swapped the weakest D bow for a Strengthened Long Bow); money is worth less to a bot holding weeks of income, and a funded upgrade worth more than its next hour of hunting sends it to town; no more hunting for a price a bot already holds.
 - **Living Bots:** a party's healer and buffer let its members hunt ground they could not solo, in the bots' party forecast (a healer lends 3 levels, a buffer 1).
