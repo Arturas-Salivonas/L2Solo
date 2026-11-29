@@ -91,6 +91,12 @@ Each mod's guide lives in its own branch, with screenshots, a copy-paste prompt 
 - **Install:** `git cherry-pick 27040e379..l2mods/feat/last-hero`
 - **Patch:** <https://github.com/Arturas-Salivonas/L2Solo/compare/27040e379...feat/last-hero.diff>
 
+### Hordes of Aden: a survivors-style run (first playable version)
+- **What:** `.hordes` sends you alone into the Coliseum against a horde that grows every minute, with an elite every 75 seconds and a boss at minute 5; survive 10 minutes. Kills drop Seal Stones that fly to you; each run level you pick 1 of 3 relics (Aura Flare, Hurricane, Ice Chain, Prominence and more) that fire on their own. Changes nothing else: no XP, drops or quest credit from the horde, no EXP lost on death, your buffs, title and place come back.
+- **Guide:** [HORDES.md](https://github.com/Arturas-Salivonas/L2Solo/blob/feat/hordes/solo/guides/HORDES.md)
+- **Install:** `git cherry-pick 27040e379..l2mods/feat/hordes`
+- **Patch:** <https://github.com/Arturas-Salivonas/L2Solo/compare/27040e379...feat/hordes.diff>
+
 ### Same-kind buffs replace each other
 - **What:** a bug fix. Focus and Chant of Predator, Death Whisper and Chant of Rage, Vampiric Rage and Chant of Vampire and 18 more kinds no longer stack: the new one replaces the old unless the old is stronger, as in C4.
 - **Guide:** [BUFF_STACKING.md](https://github.com/Arturas-Salivonas/L2Solo/blob/fix/buff-stack-groups/solo/guides/BUFF_STACKING.md)
