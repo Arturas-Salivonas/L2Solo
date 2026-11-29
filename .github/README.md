@@ -105,6 +105,7 @@ Double-click it to open the browser launcher and start the server at your last r
 ## Changelog
 
 ### 2026-11-29
+- **Last Hero:** the tab shows the last 5 winners in full: the board window can't scroll, so the hero now sits beside the most kills and rows 4 and 5 no longer fall off the bottom.
 - **C4 gatekeepers and shops:** seven gatekeepers that had no teleports now teleport (Giran Harbor, Hardin's Academy, the Ivory Tower floors, the Elven Ruins exit on Talking Island), and the shops sell 351 C4 items they lacked, at C4 prices (the Ivory Tower and Tyra sold nothing; Goddard and Rune +77 weapons each). Strict C4 data from L2J Lisvus.
 - **Living Bots:** no more stuck parties: a party formed while its leader rested in town sat there for good (25 bots in one world, some for two days); now the leader walks out to its party or the party goes on without it. The server summary line counts bots that stop moving (`stalled=`) and names the longest one.
 - **Living Bots:** a bot that can wear C but is hours of farming away from a C weapon buys a clearly better D weapon to get by (a level-45 archer swaps its Long Bow for a 1M Gastraphetes), then saves on for C.
