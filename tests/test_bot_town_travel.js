@@ -222,7 +222,8 @@ try {
     const kickedCastTimer = timers[kickedTimerBase];
     kickedCastTimer.fn();
     assert.strictEqual(kickedSession.spotRelocation?.arrivalPending, true, 'stale party combat memory must not cancel a completed SoE cast');
-    assert.strictEqual(kickedSession.currentSpot?.id, remoteSpot.id, 'completed SoE must commit the requested hunting ground');
+    // Living Bots: the scroll lands in town, as in C4; the trip goes on from there (test_bot_spot_travel_gatekeeper_routes).
+    assert.strictEqual(kickedSession.currentSpot, undefined, 'a completed SoE lands in town, not on the hunting ground');
 
     const threatenedBot = botAt({ locX: 0, locY: 0, locZ: 0 });
     const threatenedSession = session(threatenedBot);
@@ -293,8 +294,12 @@ try {
     assert.strictEqual(townSession.spotRelocation?.arrivalPending, true, 'interaction must complete before transfer');
     assert.strictEqual(townBot.state.fetchCasts(), false,
         'the transfer at the gatekeeper must remain free of cast animation');
-    assert.strictEqual(townSession.currentSpot?.id, remoteSpot.id,
-        'gatekeeper transfer should commit the chosen farming destination');
+    // Living Bots: the gatekeeper sends the bot to one of its own destinations, not onto the spot.
+    const roxxyDestinations = invoke('GameServer/World/C4GatekeeperTeleports').lists[7006]
+        .map(([id]) => invoke('GameServer/World/C4GatekeeperTeleports').destination(7006, id));
+    assert(roxxyDestinations.some((to) => to.locX === townSession.spotRelocation.landing?.locX && to.locY === townSession.spotRelocation.landing?.locY),
+        'the gatekeeper transfer lands on one of its own destinations');
+    assert.strictEqual(townSession.currentSpot, undefined, 'the spot is the bot\'s only once its run gets there');
 
     const fallbackLoc = { locX: -83000, locY: 244000, locZ: -3729 };
     const fallbackBot = botAt(fallbackLoc);

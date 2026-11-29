@@ -55,6 +55,10 @@ function emptyCounters() {
         // (BotSpotTravel.startEmergencyScroll: an unreachable or a missing gatekeeper).
         townDepartureRouteFailures: 0,
         townStuckEscapes: 0,
+        // Living Bots: hot bots' runs from a gatekeeper's landing (or from town) that reached
+        // their spot, and the ones that could not and were sent there the old way (BotSpotTravel).
+        spotRunArrivals: 0,
+        spotRunFallbacks: 0,
         cooldowns: 0,
         partyFormations: 0,
         partyRecruits: 0,
@@ -318,6 +322,14 @@ const PopulationMetrics = {
 
     recordTownStuckEscape() {
         this.counters.townStuckEscapes += 1;
+    },
+
+    recordSpotRunArrival() {
+        this.counters.spotRunArrivals += 1;
+    },
+
+    recordSpotRunFallback() {
+        this.counters.spotRunFallbacks += 1;
     },
 
     recordCooldown(durationMs) {

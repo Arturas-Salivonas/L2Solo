@@ -402,6 +402,13 @@ function tick(session, bot, Generics, AI, now = Date.now()) {
         returnToSpot(session, bot, spot, party, now, owner !== session && !away(owner) ? loc(owner.actor) : null);
         return true;
     }
+    // Living Bots: a member on its run from the gatekeeper's landing back to the party
+    // (BotSpotTravel spot_run) runs on; its own fight comes first.
+    if (!own && session.spotRelocation?.method === 'spot_run') {
+        SpotTravel.tick(session, bot);
+        session.lastDecision = { action: 'party_run_to_spot', partyId: party.partyId, spotId: session.spotRelocation?.spotId, at: now };
+        return true;
+    }
     const incoming = own || (returnPending ? returnIncoming : near.map(s => Awareness.npcThreateningActor(s)).find(Boolean));
     const legal = (npc) => {
         if (!Threats.alive(npc)) return false;
