@@ -93,15 +93,19 @@ A bug fix. A server stop never saved the players still online, so after a restar
 ### 7. Same-kind buffs replace each other (`fix/buff-stack-groups`)
 A bug fix. In C4 two buffs of one kind can't be on you at once, but this server left 21 kinds without that rule: Focus stacked with Chant of Predator, Death Whisper with Chant of Rage, Vampiric Rage with Chant of Vampire, and more. Now the new one replaces the old unless the old is stronger, by C4's own levels (from the L2J Mobius C4 datapack). [Guide](https://github.com/Arturas-Salivonas/L2Solo/blob/fix/buff-stack-groups/solo/guides/BUFF_STACKING.md).
 
-### 8. One-click Play (`solo/Play L2Solo.cmd`)
+### 8. C4 gatekeepers and shops (`fix/c4-gatekeepers-shops`)
+A data fix from strict C4 (L2J Lisvus, cross-checked with L2J Mobius). Seven gatekeepers stood with no teleports: Angelina (Giran Harbor), Minerva (Hardin's Academy), the four Ivory Tower floor gatekeepers and Tiramisa, the way out of the Elven Ruins on Talking Island. Now they teleport; the other town gatekeepers already matched C4. The shops were seeded from Chronicle 2 lists, so 37 sellers gain 351 C4 items at C4 prices: the Ivory Tower's four shops and Tyra (Dark Elven Village) sold nothing, Goddard and Rune sell 77 more weapons each, Giran 36 more armor pieces, every town Curse spellbooks, Magic Haste Potions and Waking Scrolls. Includes the starter robes fix. [Guide](https://github.com/Arturas-Salivonas/L2Solo/blob/fix/c4-gatekeepers-shops/solo/guides/C4_GATEKEEPERS_SHOPS.md).
+
+### 9. One-click Play (`solo/Play L2Solo.cmd`)
 Double-click it to open the browser launcher and start the server at your last rate. `npm run start` still works the same.
 
-### 9. Fork tools (`solo/fork.js`)
+### 10. Fork tools (`solo/fork.js`)
 `status`, `sync`, `new`, `land`, `pr`, `backup` and `restore` keep upstream updates and these changes apart, and never lose work. See [solo/README.md](../solo/README.md).
 
 ## Changelog
 
 ### 2026-11-29
+- **C4 gatekeepers and shops:** seven gatekeepers that had no teleports now teleport (Giran Harbor, Hardin's Academy, the Ivory Tower floors, the Elven Ruins exit on Talking Island), and the shops sell 351 C4 items they lacked, at C4 prices (the Ivory Tower and Tyra sold nothing; Goddard and Rune +77 weapons each). Strict C4 data from L2J Lisvus.
 - **Living Bots:** no more stuck parties: a party formed while its leader rested in town sat there for good (25 bots in one world, some for two days); now the leader walks out to its party or the party goes on without it. The server summary line counts bots that stop moving (`stalled=`) and names the longest one.
 - **Living Bots:** a bot that can wear C but is hours of farming away from a C weapon buys a clearly better D weapon to get by (a level-45 archer swaps its Long Bow for a 1M Gastraphetes), then saves on for C.
 

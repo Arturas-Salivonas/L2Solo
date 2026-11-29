@@ -106,6 +106,12 @@ Each mod's guide lives in its own branch, with screenshots, a copy-paste prompt 
 - **Install:** `git cherry-pick 27040e379..l2mods/fix/starter-village-robes`
 - **Patch:** <https://github.com/Arturas-Salivonas/L2Solo/compare/27040e379...fix/starter-village-robes.diff>
 
+### C4 gatekeepers and shops
+- **What:** a data fix from strict C4 (L2J Lisvus, cross-checked with L2J Mobius). Seven gatekeepers that stood with no teleports now teleport: Giran Harbor, Hardin's Academy, the four Ivory Tower floors and the way out of the Elven Ruins on Talking Island. The shops, seeded from Chronicle 2, gain 351 C4 items for 37 sellers at C4 prices: the Ivory Tower's four shops and Tyra in the Dark Elven Village sold nothing, Goddard and Rune sell 77 more weapons each, Giran 36 more armor pieces, every town Curse spellbooks, Magic Haste Potions and Waking Scrolls. Includes the starter robes fix above.
+- **Guide:** [C4_GATEKEEPERS_SHOPS.md](https://github.com/Arturas-Salivonas/L2Solo/blob/fix/c4-gatekeepers-shops/solo/guides/C4_GATEKEEPERS_SHOPS.md)
+- **Install:** `git cherry-pick 27040e379..l2mods/fix/c4-gatekeepers-shops`
+- **Patch:** <https://github.com/Arturas-Salivonas/L2Solo/compare/27040e379...fix/c4-gatekeepers-shops.diff>
+
 ### Closing the server window saves the world
 - **What:** a bug fix. Closing the console window used to kill the server before it saved; now it saves first, like Stop and Ctrl+C.
 - **Guide:** [CONSOLE_CLOSE.md](https://github.com/Arturas-Salivonas/L2Solo/blob/fix/console-close-drain/solo/guides/CONSOLE_CLOSE.md)
