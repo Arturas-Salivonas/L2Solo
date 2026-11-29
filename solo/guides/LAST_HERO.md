@@ -102,11 +102,16 @@ If git asks who you are, run `git config user.name "you"` and `git config user.e
 3. Run:
 
 ```
-git apply --check last-hero.diff
-git apply last-hero.diff
+git apply --check --exclude="solo/guides/*" last-hero.diff
+git apply --exclude="solo/guides/*" last-hero.diff
 ```
 
-If `--check` complains, your L2Solo is newer or older than the patch: use option A, or copy the files by hand (C).
+`--exclude="solo/guides/*"` leaves out this guide and its screenshots: a patch can't carry pictures, and the game doesn't need them. If `--check` complains, your L2Solo is newer or older than the patch: use option A, or copy the files by hand (C).
+
+### Update an older install
+
+- **Git (A):** `git fetch l2mods`, then the same `git cherry-pick 27040e379..l2mods/feat/last-hero` again. For each commit git says is already there or empty, run `git cherry-pick --skip`.
+- **Patch (B):** apply only the newest change, the Last Hero tab that shows the last 5 winners (29 Nov): save <https://github.com/Arturas-Salivonas/L2Solo/commit/c36ca3ae9.diff> as `last-hero-update.diff` and run `git apply --exclude="solo/guides/*" last-hero-update.diff`.
 
 ### C. By hand (launcher installs, no git)
 
@@ -213,7 +218,7 @@ The state lives in `tmp/solo/last-hero.json`: the current hero, when the next ev
 ## Remove it
 
 - **Git (A):** `git revert --no-edit 27040e379..l2mods/feat/last-hero` undoes exactly those commits.
-- **Patch (B):** `git apply -R last-hero.diff`.
+- **Patch (B):** `git apply -R --exclude="solo/guides/*" last-hero.diff` (and first `git apply -R --exclude="solo/guides/*" last-hero-update.diff` if you applied the update).
 - **By hand (C):** put the lines you changed back and delete the files you copied.
 
 Your world and characters are never touched either way. Delete `tmp/solo/last-hero.json` to forget the hero and the results.
