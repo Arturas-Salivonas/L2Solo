@@ -325,6 +325,8 @@ function act(session, action = '', arg = '') {
 const B = (command) => `_bbssolo buff ${command}`;
 // A clear red on the dark see-through board, as the client's own warnings.
 const REMOVE_RED = 'FF6666';
+// The Remove link's own cell at the right of each buff column (the word is about 40 px).
+const REMOVE_CELL = 45;
 
 function iconButton(selfId, command, size = 32) {
     const icon = iconFor(selfId);
@@ -376,13 +378,16 @@ function buffGrid(group, active) {
         const cells = group.buffs.slice(i, i + BOARD_COLUMNS).map((buff) => {
             const effect = active.get(buff.selfId);
             const name = effect ? Html.font(buff.name, Html.COLOR.ok) : Html.esc(buff.name);
-            // Only an active buff has a second line: its time left and a red Remove. No "Lv N" (owner, 2026-11-29).
-            const detail = effect ? `<br1>${Html.font(minutesLeft(effect), Html.COLOR.ok)}   `
-                + `<a action="bypass ${B(`off ${buff.selfId}`)}">${Html.font('Remove', REMOVE_RED)}</a>` : '';
+            // Only an active buff has a second line, its time left; its red Remove stands in a cell of
+            // its own at the column's right edge, well clear of the name and the time (owner,
+            // 2026-11-29: right after "45 min" it was too easy to hit). No "Lv N" lines.
+            const time = effect ? `<br1>${Html.font(minutesLeft(effect), Html.COLOR.ok)}` : '';
+            const remove = effect ? `<a action="bypass ${B(`off ${buff.selfId}`)}">${Html.font('Remove', REMOVE_RED)}</a>` : '';
             return `<td width=38 height=38>${iconButton(buff.selfId, `one ${buff.selfId}`)}</td>`
-                + `<td width=${cellWidth - 38}><a action="bypass ${B(`one ${buff.selfId}`)}">${name}</a>${detail}</td>`;
+                + `<td width=${cellWidth - 38 - REMOVE_CELL}><a action="bypass ${B(`one ${buff.selfId}`)}">${name}</a>${time}</td>`
+                + `<td width=${REMOVE_CELL} align=right>${remove}</td>`;
         });
-        while (cells.length < BOARD_COLUMNS) cells.push(`<td width=38></td><td width=${cellWidth - 38}></td>`);
+        while (cells.length < BOARD_COLUMNS) cells.push(`<td width=38></td><td width=${cellWidth - 38 - REMOVE_CELL}></td><td width=${REMOVE_CELL}></td>`);
         rows.push(`<tr>${cells.join('')}</tr>`);
     }
     return `<table width=${BOARD_WIDTH}>${rows.join('')}</table>`;

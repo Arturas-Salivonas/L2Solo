@@ -261,6 +261,12 @@ assert.strictEqual(SoloBuffer.act(player(), 'pet').message, 'You have no servito
         // A red Remove under each active buff, and no "Lv N" lines (owner, 2026-11-29).
         assert.ok(page.includes(`_bbssolo buff off ${group.buffs[0].selfId}"><font color="FF6666">Remove</font></a>`),
             `${group.id}: an active buff has a red Remove`);
+        // In its own cell at the column's right edge, never right after the time (too easy to hit).
+        assert.ok(page.includes(`<td width=45 align=right><a action="bypass _bbssolo buff off ${group.buffs[0].selfId}"`),
+            `${group.id}: Remove stands in its own cell`);
+        assert.ok(!/min<\/font>\s*<a action="bypass _bbssolo buff off/.test(page), `${group.id}: not glued to the time`);
+        const widths = [...page.slice(page.indexOf('buff one'), page.length).matchAll(/<tr>(.*?)<\/tr>/g)][0]?.[1];
+        assert.ok(widths && [...widths.matchAll(/<td width=(\d+)/g)].reduce((sum, m) => sum + Number(m[1]), 0) <= 610, 'a buff row fits the window');
         assert.ok(!/>Lv \d+</.test(page), `${group.id}: no level lines under the buff names`);
         assert.ok(page.includes('60 min</font>'), 'active buffs show their time left');
     }
