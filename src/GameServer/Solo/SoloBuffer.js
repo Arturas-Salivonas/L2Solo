@@ -257,7 +257,7 @@ function lastHero() {
     }
     return heroEvent;
 }
-const LOCKED_ACTIONS = new Set(['one', 'preset', 'mine', 'pet', 'restore']);
+const LOCKED_ACTIONS = new Set(['one', 'preset', 'mine', 'pet', 'restore', 'off']);
 
 function act(session, action = '', arg = '') {
     const actor = session.actor;
@@ -302,6 +302,13 @@ function act(session, action = '', arg = '') {
             if (applied.length) hooks.refreshSummon(session, summon);
             return { message: `Servitor: ${applied.length} buffs on.` };
         }
+        // The red Remove under an active buff (owner, 2026-11-29: the C4 client sends nothing
+        // for an Alt+click on its own buff bar, so the board is where one buff comes off).
+        case 'off': {
+            const buff = catalog().byId.get(Number(arg));
+            if (!buff || String(Number(arg)) !== String(arg)) return {};
+            return { group: buff.group, message: removeBuff(session, actor, buff.selfId) ? `${buff.name} removed.` : `${buff.name} is not on.` };
+        }
         case 'restore': {
             if (actor.isDead?.()) return { message: 'You cannot be healed while dead.' };
             return { message: restore(session, actor) ? 'HP, MP and CP full, your servitor too.' : 'HP, MP and CP full.' };
@@ -316,6 +323,8 @@ function act(session, action = '', arg = '') {
 // ---------- board view (full width) ----------
 
 const B = (command) => `_bbssolo buff ${command}`;
+// A clear red on the dark see-through board, as the client's own warnings.
+const REMOVE_RED = 'FF6666';
 
 function iconButton(selfId, command, size = 32) {
     const icon = iconFor(selfId);
@@ -367,9 +376,11 @@ function buffGrid(group, active) {
         const cells = group.buffs.slice(i, i + BOARD_COLUMNS).map((buff) => {
             const effect = active.get(buff.selfId);
             const name = effect ? Html.font(buff.name, Html.COLOR.ok) : Html.esc(buff.name);
-            const detail = Html.font(`Lv ${buff.level}`, Style.SOFT) + (effect ? ` ${Html.font(minutesLeft(effect), Html.COLOR.ok)}` : '');
+            // Only an active buff has a second line: its time left and a red Remove. No "Lv N" (owner, 2026-11-29).
+            const detail = effect ? `<br1>${Html.font(minutesLeft(effect), Html.COLOR.ok)}   `
+                + `<a action="bypass ${B(`off ${buff.selfId}`)}">${Html.font('Remove', REMOVE_RED)}</a>` : '';
             return `<td width=38 height=38>${iconButton(buff.selfId, `one ${buff.selfId}`)}</td>`
-                + `<td width=${cellWidth - 38}><a action="bypass ${B(`one ${buff.selfId}`)}">${name}</a><br1>${detail}</td>`;
+                + `<td width=${cellWidth - 38}><a action="bypass ${B(`one ${buff.selfId}`)}">${name}</a>${detail}</td>`;
         });
         while (cells.length < BOARD_COLUMNS) cells.push(`<td width=38></td><td width=${cellWidth - 38}></td>`);
         rows.push(`<tr>${cells.join('')}</tr>`);

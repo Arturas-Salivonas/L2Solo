@@ -258,8 +258,16 @@ assert.strictEqual(SoloBuffer.act(player(), 'pet').message, 'You have no servito
         assert.ok((page.match(/<tr>/g) || []).length <= 25, `${group.id} board page stays under the client row limit`);
         group.buffs.forEach((buff) => assert.ok(page.includes(`_bbssolo buff one ${buff.selfId}"`), `${group.id} lists ${buff.selfId}`));
         assert.ok(!page.includes('width=24 height=24>'), 'no Active row of icons');
-        assert.ok(!page.includes('>remove</a>'), 'no remove links on the board');
+        // A red Remove under each active buff, and no "Lv N" lines (owner, 2026-11-29).
+        assert.ok(page.includes(`_bbssolo buff off ${group.buffs[0].selfId}"><font color="FF6666">Remove</font></a>`),
+            `${group.id}: an active buff has a red Remove`);
+        assert.ok(!/>Lv \d+</.test(page), `${group.id}: no level lines under the buff names`);
         assert.ok(page.includes('60 min</font>'), 'active buffs show their time left');
+    }
+    {
+        const idle = player();
+        const page = SoloHelper.handleBoard(idle, ['buff', 'group', 'prophet']);
+        assert.ok(!page.includes('buff off '), 'a buff that is not on has no Remove');
     }
 
     // Remove one buff, and full HP, MP and CP.
@@ -269,7 +277,11 @@ assert.strictEqual(SoloBuffer.act(player(), 'pet').message, 'You have no servito
     assert.strictEqual(SoloBuffer.removeBuff(remover, remover.actor, 1068), true, 'removeBuff takes one buff off');
     assert.deepStrictEqual(buffs(remover.actor).map((effect) => Number(effect.id)), [1040], 'and only that one');
     assert.strictEqual(SoloBuffer.removeBuff(remover, remover.actor, 1068), false, 'removing it twice');
-    assert.deepStrictEqual(SoloBuffer.act(remover, 'off', '1040'), {}, 'the board has no remove action');
+    assert.deepStrictEqual(SoloBuffer.act(remover, 'off', '1040'), { group: 'prophet', message: 'Shield removed.' }, 'the board\'s Remove takes it off');
+    assert.deepStrictEqual(buffs(remover.actor), [], 'and it is gone');
+    assert.deepStrictEqual(SoloBuffer.act(remover, 'off', '1040'), { group: 'prophet', message: 'Shield is not on.' });
+    assert.deepStrictEqual(SoloBuffer.act(remover, 'off', 'x'), {}, 'a bad id does nothing');
+    SoloHelper.handleBoard(remover, ['buff', 'one', '1040']);
     const healed = SoloHelper.handleBoard(remover, ['buff', 'restore']);
     assert.ok(healed.includes('HP, MP and CP full.'), 'the restore button reports it');
     assert.deepStrictEqual([remover.actor.hp, remover.actor.mp, remover.actor.cp], [100, 50, 80], 'HP, MP and CP are full');
