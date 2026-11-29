@@ -1,7 +1,7 @@
 'use strict';
 // Hordes of Aden (src/GameServer/Events/Hordes): a run's waves, relics, Seal Stones, level-up
 // picks, boss, death with no EXP lost, and the cleanup that leaves nothing behind; only a player
-// starts one, [Hordes] enabled = false turns it off, run monsters drop nothing (RemoveNpc noDrops).
+// starts one, [Hordes] enabled = false turns it off, run monsters end at their corpse (eventSpawn: NpcDied, RemoveNpc).
 // The engine's spawn, damage, teleport and revive are stubbed: this checks the event's own rules.
 const assert = require('node:assert/strict');
 require('../src/Global');
@@ -24,7 +24,9 @@ let clock = 1_000_000;
 replace(Date, 'now', () => clock);
 replace(global, 'setInterval', () => ({ unref() {} }));
 replace(global, 'clearInterval', () => {});
-for (const name of ['userInfo', 'skillStarted', 'magicSkillLaunched']) replace(Response, name, () => Buffer.from([0]));
+for (const name of ['userInfo', 'magicSkillLaunched']) replace(Response, name, () => Buffer.from([0]));
+const casts = [];
+replace(Response, 'skillStarted', (caster, targetId, skill) => { casts.push({ caster, targetId, skillId: skill.fetchSelfId() }); return Buffer.from([0]); });
 replace(Admin, 'refreshActor', () => {});
 
 // ---------- engine stubs ----------
@@ -76,6 +78,9 @@ const ticks = (seconds) => { for (let i = 0; i < seconds * 4; i++) { clock += 25
 try {
     // ---------- the monster pool ----------
     const pool = Hordes.monsterPool();
+    const rowOf = (id) => Data.npcs.find((row) => row.selfId === id);
+    assert(pool.every((m) => !String(rowOf(m.selfId)?.template?.title || '').trim()), 'no titled template (Quest Monster) in a wave');
+    assert(pool.every((m) => !/zaken|antharas|valakas|baium/i.test(rowOf(m.selfId)?.template?.name || '')), 'no grand boss lair guard');
     assert(pool.length > 300, `field monsters that move (${pool.length})`);
     assert(pool.every((m) => m.level >= 1), 'with levels');
     assert(Math.abs(Hordes.pickMonster(40).level - 40) <= 1, 'a monster of about the asked level');
@@ -104,10 +109,13 @@ try {
     Hordes.bypass(session, ['pick', first[0]]);
     const weapon = Object.keys(Hordes._state().relics)[0];
     assert.equal(weapon, first[0], 'the weapon picked');
+    const cubicId = Relics.BY_ID.get(weapon).cubic;
+    assert(session.actor.cubics?.has(cubicId), 'its cubic floats over you');
+    session.actor.cubics.set(99, { id: 99, own: true });
     assert(spawned.length > 0, 'the first wave');
     const mob = spawned[0];
     assert.equal(mob.options.questId, -1, 'no quest counts a run kill');
-    assert.deepEqual([mob.model.exp, mob.model.sp, mob.noDrops], [0, 0, true], 'no XP, SP or drops');
+    assert.deepEqual([mob.model.exp, mob.model.sp, mob.eventSpawn], [0, 0, true], 'an event spawn: no XP, SP, drops or credit');
     assert(mob.hate > 0, 'it comes for you');
     assert(spawned.every((npc) => Arena.isInside(npc.fetchLocX(), npc.fetchLocY(), npc.fetchLocZ())), 'inside the Coliseum');
 
@@ -118,6 +126,9 @@ try {
     Hordes._state().nextFire[weapon] = 0;
     ticks(0.25);
     assert(hits.length > before, `${weapon} fires on its own`);
+    const cast = casts.at(-1);
+    assert(cast.caster === session.actor && cast.skillId === Relics.BY_ID.get(weapon).skill,
+        'drawn as its cubic skill cast from you (the client shows the cubic firing)');
     near.kill();
     ticks(0.25);
     assert.equal(Hordes._state().kills, 1, 'a kill counted');
@@ -150,6 +161,7 @@ try {
     assert.equal(revives.at(-1)?.restoreExpPercent, 100, 'revived with all EXP back');
     assert.deepEqual(teleports.at(-1), origin, 'back where you started');
     assert.equal(session.actor.title, 'Mine', 'your title back');
+    assert.deepEqual([...session.actor.cubics.keys()], [99], 'the run cubics gone, a cubic of your own kept');
     assert(despawned.length >= alive, 'every live run monster removed');
     assert.equal(ground.spawns.length, 0, 'no Seal Stone left on the ground');
     assert.match(lastHtml(session), /The horde got you/);
@@ -163,18 +175,29 @@ try {
     assert.match(lastHtml(fresh), /Start a run/, '.hordes opens the event');
     assert.equal(spoken, false, 'and is not said aloud');
 
-    // ---------- RemoveNpc: a noDrops monster drops nothing, any other one still does ----------
+    // ---------- RemoveNpc: an event spawn drops nothing, any other monster still does ----------
     const RemoveNpc = invoke('GameServer/World/Generics/RemoveNpc');
     replace(invoke('GameServer/World/Generics/NpcDecay'), 'schedule', () => {});
     replace(invoke('GameServer/World/Generics/SpawnNpcs'), 'clearQuestSpawn', () => {});
     replace(invoke('GameServer/Npc/SpoilSweep'), 'corpseTime', () => 0);
     let dropped = 0;
     const fakeWorld = { npc: { spawns: [] }, npcRewards() { dropped += 1; } };
-    const corpse = (noDrops) => ({ noDrops, fetchId: () => 1, spawnDefinition: null });
+    const corpse = (eventSpawn) => ({ eventSpawn, fetchId: () => 1, spawnDefinition: null });
     RemoveNpc.call(fakeWorld, null, corpse(true));
-    assert.equal(dropped, 0, 'noDrops: no drop roll');
+    assert.equal(dropped, 0, 'eventSpawn: no drop roll');
     RemoveNpc.call(fakeWorld, null, corpse(undefined));
     assert.equal(dropped, 1, 'any other monster still drops');
+
+    // ---------- NpcDied: an event spawn ends at its corpse, before any reward ----------
+    const NpcDied = invoke('GameServer/Actor/Generics/NpcDied');
+    let removed = 0;
+    replace(World, 'removeNpc', () => { removed += 1; });
+    const killer = { automation: { abortAll() {} }, isDead() { throw new Error('the reward path ran'); } };
+    const eventMob = { eventSpawn: true, fetchIsPet: () => false, fetchIsSummon: () => false };
+    NpcDied({ dataSendToMe() {} }, killer, eventMob);
+    assert.equal(removed, 1, 'its corpse is handled as any');
+    assert.throws(() => NpcDied({ dataSendToMe() {} }, killer, { ...eventMob, eventSpawn: undefined }), /reward path ran/,
+        'any other monster goes on to its rewards');
     console.log('PASS hordes: waves, relics, Seal Stones, picks, boss, death with no EXP lost, cleanup, only players, off switch');
 } finally {
     Hordes._reset();

@@ -30,8 +30,10 @@ const ORB_LIFE_MS = 90000;
 const OUTSIDE_MS = 3000;            // off the Coliseum floor this long ends the run
 const NO_QUEST = -1;                // questSpawn.questId no quest has: no quest counts a run kill
 const ORBS = Object.freeze({ green: { selfId: 6361, xp: 1 }, blue: { selfId: 6360, xp: 3 }, red: { selfId: 6362, xp: 10 } });
-// Monsters that never move or are no fight (chests, trees, statues): never in a wave.
+// Monsters that never move or are no fight (chests, trees, statues), and the grand bosses' lair
+// guards: never in a wave. A titled template is never one either (45 of the 58 are "Quest Monster").
 const STILL = /chest|tree|statue|totem|pillar|gate|door|cube|crystal|egg|nest|altar|tomb|coffin|stone of/i;
+const LAIR = /zaken|antharas|valakas|baium|orfen|queen ant|core\b|frintezza/i;
 
 let run = null;
 let best = null;
@@ -65,13 +67,17 @@ function monsterPool() {
     const spawned = new Set();
     for (const region of Data.npcSpawns || []) for (const row of region.spawns || [region]) spawned.add(Number(row.selfId));
     const seen = new Set();
+    // A raid boss's own minions (data/Npcs/Minions/c4_raid_bosses.json) stay with their boss.
+    const minions = new Set();
+    try { for (const row of require('../../../../data/Npcs/Minions/c4_raid_bosses.json')) minions.add(Number(row.minionId)); } catch { /* none listed */ }
     pool = (Data.npcs || []).filter((row) => {
         if (seen.has(row.selfId)) return false;
         seen.add(row.selfId);
         const t = row.template || {};
-        return t.kind === 'Monster' && !t.raidBoss && !row.raidBoss && Number(t.level) >= 1
+        return t.kind === 'Monster' && !t.raidBoss && !row.raidBoss && Number(t.level) >= 1 && !String(t.title || '').trim()
             && Number(row.speed?.run) >= 80 && Number(row.vitals?.maxHp) > 0
-            && spawned.has(Number(row.selfId)) && !STILL.test(String(t.name || ''));
+            && spawned.has(Number(row.selfId)) && !STILL.test(String(t.name || '')) && !LAIR.test(String(t.name || ''))
+            && !minions.has(Number(row.selfId));
     }).map((row) => ({ selfId: Number(row.selfId), level: Number(row.template.level) }));
     return pool;
 }
@@ -93,10 +99,11 @@ function spawn(state, level, { elite = false, boss = false } = {}) {
     const npc = World().spawnQuestNpc({ selfId: template.selfId, locX: at.locX, locY: at.locY, locZ: at.locZ,
         head: Math.floor(Math.random() * 65536), ownerId: Number(state.actor.fetchId()), questId: NO_QUEST });
     if (!npc) return null;
-    // A run monster gives nothing outside the run: no XP or SP (its model's own), no drops (RemoveNpc).
+    // A run monster gives nothing outside the run: eventSpawn stops its death at the corpse
+    // (NpcDied: no XP, SP, quest or clan credit; RemoveNpc: no drops). No XP or SP in its model either.
+    npc.eventSpawn = true;
     npc.model.exp = 0;
     npc.model.sp = 0;
-    npc.noDrops = true;
     npc.hordesRun = state.id;
     const baseHp = Number(npc.fetchMaxHp()) || 1;
     if (elite || boss) {
@@ -140,19 +147,38 @@ function keepChasing(state) {
 
 const power = (state) => (state.relics.might ? Relics.at(Relics.BY_ID.get('might').power, state.relics.might) : 1);
 
-function visual(state, skillId, target, from = null) {
+// A cubic skill cast from you at the target: the client draws it flying from your cubic, and
+// your character does not stop to cast (as CubicControl's own cubic attacks).
+function visual(state, skillId, target) {
     const skill = { fetchSelfId: () => skillId, fetchLevel: () => 1, fetchCalculatedHitTime: () => 0, fetchReuseTime: () => 0 };
-    const caster = from || target;
     try {
-        state.session.dataSendToMe(Response().skillStarted(caster, target.fetchId(), skill));
-        state.session.dataSendToMe(Response().magicSkillLaunched(caster, skill, [target]));
+        state.session.dataSendToMe(Response().skillStarted(state.actor, target.fetchId(), skill));
+        state.session.dataSendToMe(Response().magicSkillLaunched(state.actor, skill, [target]));
     } catch { /* a creature gone mid-draw */ }
 }
 
+// The relic's cubic floats over you for the run (actor.cubics, drawn by UserInfo/CharInfo).
+// Only the cubic itself: no CubicControl timers, it fires when the run says. A cubic you
+// already have stays yours.
+function showCubic(state, relic) {
+    if (!relic.cubic) return;
+    const actor = state.actor;
+    if (!(actor.cubics instanceof Map)) actor.cubics = new Map();
+    if (actor.cubics.has(relic.cubic)) return;
+    actor.cubics.set(relic.cubic, { id: relic.cubic, level: 1, power: 0, activationChance: 0, hordes: true });
+    state.cubics.add(relic.cubic);
+    try { state.session.dataSendToMe(Response().userInfo(actor)); } catch { /* the session is gone */ }
+}
+
+function hideCubics(state) {
+    for (const id of state.cubics) if (state.actor.cubics?.get?.(id)?.hordes) state.actor.cubics.delete(id);
+    state.cubics.clear();
+}
+
 // A hit is a share of the target's normal max HP (an elite's or the boss's base, not its boosted HP).
-function hit(state, relic, level, mob, from = null) {
+function hit(state, relic, level, mob) {
     if (isDead(mob.npc)) return;
-    visual(state, relic.skill, mob.npc, from);
+    visual(state, relic.skill, mob.npc);
     const damage = Math.max(1, Math.round(Relics.at(relic.share, level) * power(state) * mob.baseHp));
     invoke(path.npc).receivedHit(state.session, state.actor, mob.npc, damage, { wakeSleep: true });
 }
@@ -167,14 +193,13 @@ function fire(state, relic, level) {
         const near = alive.filter((mob) => flat(loc(mob.npc), here) <= relic.range).sort(byDistance(here));
         for (const mob of near.slice(0, Relics.at(relic.targets, level))) hit(state, relic, level, mob);
     } else if (relic.kind === 'chain') {
-        let from = null, at = here;
+        let at = here;
         const left = alive.filter((mob) => flat(loc(mob.npc), here) <= relic.range);
         for (let i = 0; i < Relics.at(relic.targets, level) && left.length; i++) {
             left.sort(byDistance(at));
             if (i > 0 && flat(loc(left[0].npc), at) > 450) break;
             const next = left.shift();
-            hit(state, relic, level, next, from);
-            from = next.npc;
+            hit(state, relic, level, next);
             at = loc(next.npc);
         }
     } else if (relic.kind === 'pack') {
@@ -229,6 +254,7 @@ function take(state, id) {
     const level = Math.min(Relics.MAX_LEVEL, Relics.level(state.relics, id) + 1);
     state.relics[id] = level;
     if (!relic.passive) state.nextFire[id] = 0;
+    showCubic(state, relic);
     if (id === 'swift') {
         applyBuff(state, Relics.at(relic.buff, level));
         applyBuff(state, Relics.at(relic.haste, level));
@@ -294,7 +320,10 @@ function kills(state) {
         const at = loc(mob.npc);
         if (mob.boss) for (let i = 0; i < 6; i++) dropOrb(state, at, 'red');
         else dropOrb(state, at, mob.elite ? 'red' : Math.random() < 0.25 ? 'blue' : 'green');
-        if (state.relics.vampire) heal(state, Relics.at(Relics.BY_ID.get('vampire').heal, state.relics.vampire));
+        if (state.relics.vampire) {
+            visual(state, Relics.BY_ID.get('vampire').skill, mob.npc);
+            heal(state, Relics.at(Relics.BY_ID.get('vampire').heal, state.relics.vampire));
+        }
         if (mob.boss) say(state.session, 'The boss falls!');
     }
 }
@@ -316,7 +345,7 @@ function showPick(state) {
         const relic = Relics.BY_ID.get(id);
         const next = Relics.level(state.relics, id) + 1;
         const action = `bypass -h hordes pick ${id}`;
-        return `<tr><td width=36 height=38><button action="${action}" width=32 height=32 back="${icon(relic.skill)}" fore="${icon(relic.skill)}"></td>`
+        return `<tr><td width=36 height=38><button action="${action}" width=32 height=32 back="${icon(relic.icon)}" fore="${icon(relic.icon)}"></td>`
             + `<td width=234><a action="${action}">${relic.name}</a> <font color="LEVEL">${next === 1 ? 'new' : `level ${next}`}</font><br1>`
             + `<font color="B5B5B5">${relic.text}</font></td></tr>`;
     }).join('');
@@ -376,7 +405,7 @@ function start(session) {
         id: now(), session, actor, origin: loc(actor), title: actor.fetchTitle?.() || '',
         effects: EffectStore.list(actor).map((effect) => ({ ...effect })),
         fightFrom: now() + GRACE_MS, nextElite: now() + GRACE_MS + ELITE_EVERY_MS, bossDone: false,
-        mobs: new Map(), orbs: [], relics: {}, nextFire: {}, buffKeys: new Set(),
+        mobs: new Map(), orbs: [], relics: {}, nextFire: {}, buffKeys: new Set(), cubics: new Set(),
         xp: 0, level: 1, pending: 0, offer: null, kills: 0,
         outsideSince: 0, lastSecond: 0, lastChase: 0, lastRegen: 0, shownTitle: ''
     };
@@ -425,9 +454,10 @@ function tick(state) {
         state.lastChase = now();
         keepChasing(state);
     }
-    if (state.relics.regen && now() - state.lastRegen >= 3000) {
+    if (state.relics.life && now() - state.lastRegen >= 3000) {
         state.lastRegen = now();
-        heal(state, Relics.at(Relics.BY_ID.get('regen').regen, state.relics.regen));
+        visual(state, Relics.BY_ID.get('life').skill, actor);
+        heal(state, Relics.at(Relics.BY_ID.get('life').regen, state.relics.life));
     }
 }
 
@@ -478,6 +508,7 @@ function finish(state, reason) {
         kills: state.kills, level: state.level, relics: { ...state.relics } };
     if (!best || result.time > best.time || (result.time === best.time && result.kills > best.kills)) best = result;
     const { session, actor } = state;
+    hideCubics(state);
     if (session.actor === actor && reason !== 'gone') {
         const G = Generics();
         // A death in the run costs no EXP: the revive gives it all back.

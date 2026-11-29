@@ -14,20 +14,22 @@ Your title shows the run: `04:32 L12 K345` (time, run level, kills).
 
 ## Relics
 
+Most relics are **C4 cubics**: the cubic floats over you for the run and fires on its own while you run.
+
 | Relic | What it does |
 |---|---|
-| Aura Flare | Burns everything around you |
-| Hurricane | A heavy hit on the nearest monster (more targets as it grows) |
-| Ice Chain | Jumps from monster to monster |
-| Prominence | Fire on the thickest pack |
-| Death Spike | Bone spikes at the closest few |
-| Vampiric Claw | Each kill heals you |
+| Aqua Cubic | Icy air on everything around you |
+| Storm Cubic | Lightning on the nearest monster (more targets as it grows) |
+| Spark Cubic | A shock that jumps from monster to monster |
+| Binding Cubic | Strikes the thickest pack |
+| Viper Cubic | Poison on the closest few |
+| Vampiric Cubic | Each kill heals you |
+| Life Cubic | Heals you every 3 seconds |
 | Wind Walk | Run faster, attack faster from level 3 |
 | Magnet | Seal Stones fly to you from further away |
-| Empower | Every relic hits harder |
-| Regeneration | Heal every 3 seconds |
+| Empower | Every cubic hits harder |
 
-Relic hits are a share of a monster's HP, so they matter at any level. The boss and elites have 25 and 4 times the HP.
+Cubic hits are a share of a monster's HP, so they matter at any level. The boss and elites have 25 and 4 times the HP. Cubics you have of your own stay yours.
 
 ## It changes nothing else
 
@@ -51,6 +53,6 @@ bossAt = 5        ; the minute the boss comes
 - **Gone:** delete the folder `src/GameServer/Events/Hordes/` and the file `src/GameServer/World/Generics/NpcBypasses/Hordes.js`. The `.hordes` line in `Speak.js` loads the event only while its folder is there, so nothing breaks.
 - **With git:** `git revert --no-edit 27040e379..l2mods/feat/hordes`.
 
-The two shared lines this mod adds are harmless without it: `.hordes` in `Network/Request/Speak.js` (skipped once the folder is gone), and `noDrops` in `World/Generics/RemoveNpc.js` (a monster marked so drops nothing; nothing else marks one).
+The shared lines this mod adds are harmless without it: `.hordes` in `Network/Request/Speak.js` (skipped once the folder is gone), and `eventSpawn` in `World/Generics/RemoveNpc.js` and `Actor/Generics/NpcDied.js` (a monster marked so drops nothing and gives no XP or quest credit; nothing else marks one).
 
 All credit for L2Solo goes to its authors (<https://github.com/pmbstyle/L2Solo>), under the same Apache 2.0 license.
