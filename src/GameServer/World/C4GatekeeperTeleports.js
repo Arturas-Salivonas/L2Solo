@@ -38,6 +38,17 @@ const LISTS = {
     7576: [[16, 'The Village of Gludin'], [93, 'Immortal Plateau, Northern Region'], [94, 'Immortal Plateau, Southern Region'], [96, 'Frozen Waterfall'], [471, 'Entrance to the Cave of Trials']]
 };
 
+// C4 gatekeeper fix: the C4 lists (L2J Lisvus, strict C4) of the gatekeepers that stood with none
+// (Angelina at Giran Harbor, Minerva at Hardin's Academy, the Ivory Tower floor gatekeepers and
+// Tiramisa inside the Talking Island ruins) and the destinations missing from the others,
+// appended after each list's own rows. A destination id L2Solo already has keeps its row.
+const ADDITIONS = require('../../../data/Npcs/c4_gatekeeper_additions.json');
+for (const [id, row] of Object.entries(ADDITIONS.destinations)) if (!DESTINATIONS[id]) DESTINATIONS[id] = row;
+for (const [npcId, rows] of Object.entries(ADDITIONS.lists)) {
+    const own = LISTS[npcId] || [];
+    LISTS[npcId] = [...own, ...rows.filter(([id]) => !own.some(([have]) => have === id))];
+}
+
 function destination(npcId, id) {
     const rows = LISTS[npcId];
     if (rows == null) return null;
