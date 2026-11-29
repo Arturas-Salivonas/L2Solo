@@ -48,13 +48,14 @@ A full-width Community Board window for solo play. [Install guide for other serv
 - **Buffer tab:**
   - 85 C4 buffs at max level plus the 4 summoner servitor buffs (Blessing and Gift of Queen, Blessing and Gift of Seraphim), in 7 tabs with skill icons.
   - Presets: Tank, Fighter, Mage, Support and My set.
-  - Every buff lasts 60 minutes and survives a relog or a server restart.
+  - Every buff lasts 60 minutes and survives a relog or a server restart; a red Remove takes one off.
   - Full HP/MP/CP in one click, your servitor's HP and MP too.
 - **Buff slots:** 20 as in C4, or up to 28 for you. Bots keep 20.
+- **Teleport tab:** every place a C4 gatekeeper sends you to, from anywhere: the towns and places, and 52 hunting grounds by recommended level (Lv 1-20, 20-30, 30-40, 40-50, 50-60, 60+) with their mobs' levels. Opens on your level; free, or the C4 fee. `.tp` in chat opens it.
 - **Adena tab:** quick buttons from +10k to +1kkk, any typed amount (`250k`, `5kk`, `1b`), or `.adena 5kk` in chat.
 - **Class tab:** change class at level 20, 40 and 76 without the quests, from your race's C4 class tree (your path marked, cards for the next classes, a confirm step). `.class` in chat opens it.
 - **Market Board** is one tab away. `.buffer` in chat opens the window too.
-- **Settings** (`[SoloHelper]`): `enabled`, `altB`, `buffMinutes`, `window`, `adena`, `classChange`, `buffSlots`.
+- **Settings** (`[SoloHelper]`): `enabled`, `altB`, `buffMinutes`, `window`, `adena`, `classChange`, `buffSlots`, `teleport`, `teleportFree`.
 
 ### 2. Living Bots: all the bot AI in one mod (`feat/living-bots`)
 Bots that feel like people: [guide, screenshots and one install](https://github.com/Arturas-Salivonas/L2Solo/blob/feat/living-bots/solo/guides/LIVING_BOTS.md).
@@ -105,6 +106,7 @@ Double-click it to open the browser launcher and start the server at your last r
 ## Changelog
 
 ### 2026-11-29
+- **Solo Helper:** a Teleport tab on Alt+B with every C4 gatekeeper destination: towns and places, and the hunting grounds by recommended level, the page for your level first. The buffer gets its Remove back (in red under each active buff) and loses the level lines under the names.
 - **Mod patches:** `git apply` with `--exclude="solo/guides/*"`: the Last Hero patch carries its guide's screenshots, which a patch can't rebuild, so a fresh patch install stopped on them. The Last Hero guide also says how to update an older install.
 - **Last Hero:** the tab shows the last 5 winners in full: the board window can't scroll, so the hero now sits beside the most kills and rows 4 and 5 no longer fall off the bottom.
 - **C4 gatekeepers and shops:** seven gatekeepers that had no teleports now teleport (Giran Harbor, Hardin's Academy, the Ivory Tower floors, the Elven Ruins exit on Talking Island), and the shops sell 351 C4 items they lacked, at C4 prices (the Ivory Tower and Tyra sold nothing; Goddard and Rune +77 weapons each). Strict C4 data from L2J Lisvus.
