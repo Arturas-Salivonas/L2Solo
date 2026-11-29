@@ -31,7 +31,8 @@ Steps:
    If a cherry-pick says a commit is already there, run git cherry-pick --skip.
    If it stops on a conflict, run git cherry-pick --abort and tell me which files conflicted. Don't guess a fix.
 2. If it's not a git repository (a launcher install): download the mod's patch link from the mod list into the L2Solo folder,
-   run git apply --check on it and, if that passes, git apply. This needs Git installed; if it isn't, ask me to install
+   run git apply --check --exclude="solo/guides/*" on it and, if that passes, git apply --exclude="solo/guides/*"
+   (that leaves out the mod's guide and screenshots, which the game doesn't need). This needs Git installed; if it isn't, ask me to install
    Git for Windows first. If the check fails, stop and tell me.
 3. Run npm run check in the L2Solo folder and tell me the result.
 4. Tell me what you did, and that I can start the server again with npm run start.
@@ -54,10 +55,12 @@ If git asks who you are, run `git config user.name "you"` and `git config user.e
 
 **As a patch file:**
 1. Open the mod's patch link and save the file in your L2Solo folder, for example as `living-bots.diff`.
-2. Run `git apply -3 living-bots.diff`. The `-3` lets several mods' patches stack.
-3. On a launcher install without git history, plain `git apply living-bots.diff` works for one mod.
+2. Run `git apply -3 --exclude="solo/guides/*" living-bots.diff`. The `-3` lets several mods' patches stack.
+3. On a launcher install without git history, plain `git apply --exclude="solo/guides/*" living-bots.diff` works for one mod.
 
-**Remove a mod:** `git revert --no-edit 27040e379..l2mods/<branch>` (with git), or `git apply -R <file>.diff` (patch).
+`--exclude="solo/guides/*"` leaves out the mod's guide and its screenshots: a patch can't carry pictures (the Last Hero one has five), and the game doesn't need them.
+
+**Remove a mod:** `git revert --no-edit 27040e379..l2mods/<branch>` (with git), or `git apply -R --exclude="solo/guides/*" <file>.diff` (patch).
 
 **Settings** go in `config/local.ini`, which you create if it's missing. Every mod works with its defaults.
 
