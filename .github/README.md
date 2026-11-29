@@ -106,6 +106,7 @@ Double-click it to open the browser launcher and start the server at your last r
 ## Changelog
 
 ### 2026-11-29
+- **Living Bots:** bots travel to their spot like players: their town gatekeeper's real C4 teleport (Gludin to Langk Lizardman Dwelling), then on foot; a Scroll of Escape lands in town. Before, a party you killed was teleported back beside you 30 seconds after its town restart; now it comes running from the teleport point about a minute later. The summary line counts the runs (`spotRuns=`).
 - **Solo Helper:** a Teleport tab on Alt+B with every C4 gatekeeper destination: towns and places, and the hunting grounds by recommended level, the page for your level first. The buffer gets its Remove back (in red under each active buff) and loses the level lines under the names.
 - **Mod patches:** `git apply` with `--exclude="solo/guides/*"`: the Last Hero patch carries its guide's screenshots, which a patch can't rebuild, so a fresh patch install stopped on them. The Last Hero guide also says how to update an older install.
 - **Last Hero:** the tab shows the last 5 winners in full: the board window can't scroll, so the hero now sits beside the most kills and rows 4 and 5 no longer fall off the bottom.
