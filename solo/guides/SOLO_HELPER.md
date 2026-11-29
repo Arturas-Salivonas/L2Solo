@@ -25,11 +25,12 @@ Playing [L2Solo](https://github.com/pmbstyle/L2Solo) on your own and tired of ru
 - **Buff slots:** 20 as in C4, or up to 28 with the `buffSlots` setting. Bots keep 20. When you're full, a new buff replaces your oldest.
 
 **Teleport tab**
-- **Every place a C4 gatekeeper sends you to**, from anywhere: 15 towns, 6 places (Ivory Tower, Giran Harbor, the Coliseum and more) and 52 hunting grounds. The same landing points as the gatekeepers.
+- **Every place a C4 gatekeeper sends you to**, from anywhere: 15 towns, 6 places (Ivory Tower, Giran Harbor, the Coliseum and more) and 43 hunting grounds. The same landing points as the gatekeepers.
 - **Hunting grounds by recommended level:** Lv 1-20, 20-30, 30-40, 40-50, 50-60 and 60+, each with its mobs' levels (Langk Lizardman Dwelling Lv 19-22, Plains of the Lizardmen Lv 36-38, Dragon Valley Lv 54-56). The tab opens on your level's page.
+- **Plus Cruma Tower and Antharas' Lair,** which no C4 gatekeeper goes to: Cruma on its ground entrance by Gatekeeper Mozella (Lv 41-44, its floors), Antharas' Lair on its mouth off Dragon Valley (Lv 64-71).
+- **Catacombs page:** all 8 necropolises and 6 catacombs, each in its entrance hall in front of the Ziggurat gatekeeper who takes you in, easiest first.
 - **As at a gatekeeper:** no teleport while dead, in combat, casting, with karma, in a private store, trade or duel, or while fighting in Last Hero.
-- **Free,** or the C4 gatekeeper fee with `teleportFree = false`.
-- Only C4 gatekeeper destinations: places no C4 gatekeeper goes to (Cruma Tower, Tanor Canyon) are walked to, as in C4.
+- **Free,** or the C4 gatekeeper fee with `teleportFree = false` (the nearest gatekeeper destination's fee for the places no gatekeeper goes to).
 
 **Adena tab**
 

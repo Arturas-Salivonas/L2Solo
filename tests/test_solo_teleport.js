@@ -48,11 +48,29 @@ const withOptions = async (options, run) => {
         const named = (name) => places.find((place) => place.name === name);
         assert(places.length >= 60, `the C4 city gatekeepers' destinations (${places.length})`);
         for (const place of places) {
+            assert(place.name.length <= 30, `${place.name}: one line in its column`);
+            if (place.custom) continue;
             const [npc, id] = place.id.split('-').map(Number);
             const to = Gatekeepers.destination(npc, id);
             assert(to && to.locX === place.loc.locX && to.locY === place.loc.locY, `${place.name} is a real gatekeeper destination`);
-            assert(place.name.length <= 30, `${place.name}: one line in its column`);
         }
+        // Cruma Tower and Antharas' Lair (no C4 city gatekeeper goes there), on their own entrances.
+        const cruma = named('Cruma Tower');
+        assert.deepStrictEqual(cruma.loc, invoke('GameServer/World/C4CrumaTowerTeleports').DESTINATIONS.get(22), 'Cruma: its C4 ground point by Mozella');
+        assert.strictEqual(cruma.page, '40', 'Cruma Tower: Lv 40-50 (its floors, not the marsh outside)');
+        const antharas = named("Antharas' Lair");
+        assert(antharas && Math.hypot(antharas.loc.locX - 131355, antharas.loc.locY - 114451) < 10, "Antharas' Lair: its mouth off Dragon Valley");
+        assert.strictEqual(antharas.page, '60', "Antharas' Lair: Lv 60+");
+        // Every necropolis and catacomb on the Catacombs page, in its entrance hall, with no levels.
+        const Dungeons = invoke('GameServer/World/C4SevenSignsDungeonTeleports').DUNGEONS;
+        const dungeons = places.filter((place) => place.page === 'dungeons');
+        assert.strictEqual(dungeons.length, Dungeons.length, `all ${Dungeons.length} Seven Signs dungeons`);
+        for (const dungeon of Dungeons) {
+            const place = named(dungeon.name);
+            assert(place && place.page === 'dungeons' && place.levels === null, `${dungeon.name}: on the Catacombs page, no levels`);
+            assert.deepStrictEqual([place.loc.locX, place.loc.locY, place.loc.locZ], dungeon.inside.destination, `${dungeon.name}: in front of its Ziggurat`);
+        }
+        assert(!places.some((place) => place.page !== 'dungeons' && /Necropolis|Catacomb/.test(place.name)), 'no dungeon on a level page');
         assert.strictEqual(new Set(places.map((place) => place.name)).size, places.length, 'no two places share a name');
         const towns = places.filter((place) => place.kind === 'town').map((place) => place.name);
         for (const town of ['Talking Island', 'Gludin', 'Giran', 'Aden', 'Rune', 'Goddard', 'Dark Elven Village']) {
@@ -70,9 +88,10 @@ const withOptions = async (options, run) => {
         }
         // Every page fits the window: two columns of at most ROWS lines (Towns: towns and places).
         for (const page of SoloTeleport.PAGES) {
-            const rows = page.id === 'towns'
-                ? Math.ceil(places.filter((p) => p.kind === 'town').length / 2) + Math.ceil(places.filter((p) => p.kind === 'place').length / 2)
-                : Math.ceil(places.filter((p) => p.page === page.id).length / 2);
+            const half = (list) => Math.ceil(list.length / 2);
+            const rows = page.id === 'towns' ? half(places.filter((p) => p.kind === 'town')) + half(places.filter((p) => p.kind === 'place'))
+                : page.id === 'dungeons' ? half(dungeons.filter((p) => /Necropolis/.test(p.name))) + half(dungeons.filter((p) => /Catacomb/.test(p.name)))
+                : half(places.filter((p) => p.page === page.id));
             assert(rows <= SoloTeleport.ROWS, `${page.label}: ${rows} rows fit the window`);
         }
         assert.deepStrictEqual([1, 19, 20, 34, 49, 61, 80].map(SoloTeleport.pageFor), ['1', '1', '20', '30', '40', '60', '60']);
@@ -93,6 +112,12 @@ const withOptions = async (options, run) => {
         }
         const townsPage = await SoloHelper.handleBoard(session, ['tp', 'page', 'towns']);
         assert(townsPage.includes('>Towns<') && townsPage.includes('>Places<'), 'the Towns page: towns, then places');
+        const dungeonPage = await SoloHelper.handleBoard(session, ['tp', 'page', 'dungeons']);
+        assert(dungeonPage.includes('>Necropolises<') && dungeonPage.indexOf('Necropolis of Sacrifice') < dungeonPage.indexOf('Necropolis of the Disciples'),
+            'the Catacombs page: the necropolises in their C4 order');
+        assert(!/Lv \d/.test(dungeonPage.slice(dungeonPage.indexOf('>Necropolises<'))), 'no levels on the Catacombs page');
+        // Eight page buttons, four to a row: a row of 83-wide buttons fits the window.
+        assert.strictEqual((page.match(/bypass _bbssolo tp page /g) || []).length, 8, 'eight page buttons');
         // Six tabs (Last Hero installed) still fit beside the title: no cell under the 83 a button is drawn at.
         const cells = [...page.slice(0, page.indexOf('</tr>')).matchAll(/<td width=(\d+)/g)].map((m) => Number(m[1]));
         assert(cells.reduce((sum, width) => sum + width, 0) <= 610, 'the tab row fits the window');

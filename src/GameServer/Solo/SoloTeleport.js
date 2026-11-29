@@ -2,8 +2,10 @@
 
 // Solo Helper Teleport tab (fork-only, branch mine/solo-buffer): every place a C4 city
 // gatekeeper sends you to, from Alt+B. A Towns page (the towns and a few places with no
-// hunting of their own), then the hunting grounds by recommended level: Lv 1-20, 20-30, 30-40,
-// 40-50, 50-60 and 60+. The tab opens on your level's page.
+// hunting of their own), a Catacombs page (every necropolis and catacomb, at its Ziggurat
+// gatekeeper, no levels), then the hunting grounds by recommended level: Lv 1-20, 20-30,
+// 30-40, 40-50, 50-60 and 60+, with Cruma Tower and Antharas' Lair added (EXTRAS: no C4 city
+// gatekeeper goes there). The tab opens on your level's page.
 //
 // The places are the C4 gatekeeper destinations (World/C4GatekeeperTeleports, the city
 // gatekeepers of TravelRoutes.GATEKEEPER_TOWNS), one per spot on the map. A hunting ground's
@@ -37,6 +39,8 @@ const FAR = 12000;
 const ROWS = 13;
 const PAGES = Object.freeze([
     { id: 'towns', label: 'Towns' },
+    // Every necropolis and catacomb, no levels (owner, 2026-11-29).
+    { id: 'dungeons', label: 'Catacombs' },
     { id: '1', label: 'Lv 1-20', min: 0, max: 19 },
     { id: '20', label: 'Lv 20-30', min: 20, max: 29 },
     { id: '30', label: 'Lv 30-40', min: 30, max: 39 },
@@ -47,6 +51,20 @@ const PAGES = Object.freeze([
 // Destinations a city gatekeeper lists that are no hunting ground: on the Towns page.
 const PLACES = new Set(['Giran Harbor', 'Ivory Tower', "Hardin's Private Academy", 'Coliseum',
     'Rune Castle Town Guild', 'Rune Castle Town Temple']);
+// Hunting grounds no C4 city gatekeeper goes to, added on the owner's wish (2026-11-29). Each
+// lands on its own entrance: Cruma Tower on its C4 ground point by Gatekeeper Mozella
+// (C4CrumaTowerTeleports "Return to the ground"), Antharas' Lair on its mouth off Dragon Valley
+// (WorldAreaCatalog's map anchor, walkable ground). Their levels are their area's, every floor
+// (the hunt spots of that area: ids end in ":<area>"); their fee, the nearest gatekeeper destination's.
+// The Seven Signs dungeons, on the Catacombs page: each lands in its entrance hall in front of
+// its Ziggurat gatekeeper (C4SevenSignsDungeonTeleports, Lisvus: the "back to the entrance"
+// point), who takes you in. The city gatekeepers' necropolis and catacomb rows give way to these.
+const DUNGEON = /Necropolis|Catacomb/i;
+const EXTRAS = Object.freeze([
+    { id: 'x-cruma', label: 'Cruma Tower', area: 'cruma_tower', at: () => invoke('GameServer/World/C4CrumaTowerTeleports').DESTINATIONS.get(22) },
+    { id: 'x-antharas', label: "Antharas' Lair", area: 'antharas_lair',
+        at: () => invoke('GameServer/World/WorldAreaCatalog').AREAS.find((area) => area.id === 'antharas_lair')?.mapAnchor }
+]);
 
 const T = (command) => `_bbssolo tp ${command}`;
 let cache = null;
@@ -67,21 +85,19 @@ function huntSpots() {
         const table = require('../../../data/Bots/hunt/spots.json');
         const fields = table.spotFields.map((name) => String(name).split(' ')[0]);
         const at = (row, name) => row[fields.indexOf(name)];
-        return Object.values(table.spots).map((row) => ({ avg: Number(at(row, 'avgLevel')), density: Number(at(row, 'density')) || 1,
-            center: at(row, 'center') })).filter((spot) => Array.isArray(spot.center) && Number.isFinite(spot.avg));
+        return Object.values(table.spots).map((row) => ({ id: String(at(row, 'id')), avg: Number(at(row, 'avgLevel')),
+            density: Number(at(row, 'density')) || 1, center: at(row, 'center') }))
+            .filter((spot) => Array.isArray(spot.center) && Number.isFinite(spot.avg));
     } catch (error) {
         invoke('FailureLog')?.note?.('solo.teleport_spots', error);
         return [];
     }
 }
 
-// The mob levels around a landing: { low, mid, high } or null.
-function levelsAt(spots, loc) {
-    const flat = (spot) => Math.hypot(spot.center[0] - loc.locX, spot.center[1] - loc.locY);
-    let near = spots.filter((spot) => flat(spot) <= NEAR && Math.abs(spot.center[2] - loc.locZ) <= FLOOR);
-    if (!near.length) near = spots.filter((spot) => flat(spot) <= FAR).sort((a, b) => flat(a) - flat(b)).slice(0, 3);
+// The mob levels of some spots: { low, mid, high } (20th, 50th, 80th percentile by mob count) or null.
+function levelsOf(near) {
     if (!near.length) return null;
-    near.sort((a, b) => a.avg - b.avg);
+    near = [...near].sort((a, b) => a.avg - b.avg);
     const total = near.reduce((sum, spot) => sum + spot.density, 0);
     const at = (share) => {
         let seen = 0;
@@ -90,6 +106,15 @@ function levelsAt(spots, loc) {
     };
     return { low: at(0.2), mid: at(0.5), high: at(0.8) };
 }
+
+// The mob levels around a landing.
+function levelsAt(spots, loc) {
+    const flat = (spot) => Math.hypot(spot.center[0] - loc.locX, spot.center[1] - loc.locY);
+    const near = spots.filter((spot) => flat(spot) <= NEAR && Math.abs(spot.center[2] - loc.locZ) <= FLOOR);
+    return levelsOf(near.length ? near : spots.filter((spot) => flat(spot) <= FAR).sort((a, b) => flat(a) - flat(b)).slice(0, 3));
+}
+
+const pageOf = (levels) => PAGES.find((entry) => entry.min !== undefined && levels.mid >= entry.min && levels.mid <= entry.max).id;
 
 // Every place, once: { id, name, loc, price, kind: town | place | hunt, levels, page }.
 function catalog() {
@@ -108,13 +133,30 @@ function catalog() {
                 price: Number(to.price) || 0 });
         }
     }
-    const places = [...byPlace.values()].map((place) => {
+    const places = [...byPlace.values()].filter((place) => !DUNGEON.test(place.label)).map((place) => {
         const town = towns.find((entry) => Math.hypot(entry.locX - place.loc.locX, entry.locY - place.loc.locY) <= TOWN_RADIUS);
         const levels = town || PLACES.has(place.label) ? null : levelsAt(spots, place.loc);
         const kind = town ? 'town' : levels ? 'hunt' : 'place';
-        const page = kind === 'hunt' ? PAGES.find((entry) => entry.min !== undefined && levels.mid >= entry.min && levels.mid <= entry.max).id : 'towns';
+        const page = kind === 'hunt' ? pageOf(levels) : 'towns';
         // A town by its short name (Giran, not "The Town of Giran").
         return { ...place, name: town ? town.name : shortName(place.label), kind, levels, page };
+    });
+    for (const extra of EXTRAS) {
+        const loc = extra.at();
+        const levels = levelsOf(spots.filter((spot) => spot.id.endsWith(`:${extra.area}`)));
+        if (!loc || !levels || ![loc.locX, loc.locY, loc.locZ].every(Number.isFinite)) continue;
+        const flat = (place) => Math.hypot(place.loc.locX - loc.locX, place.loc.locY - loc.locY);
+        const nearest = [...byPlace.values()].sort((a, b) => flat(a) - flat(b))[0];
+        places.push({ id: extra.id, label: extra.label, name: extra.label, loc: { locX: loc.locX, locY: loc.locY, locZ: loc.locZ },
+            price: nearest?.price || 0, kind: 'hunt', custom: true, levels, page: pageOf(levels) });
+    }
+    const nearestFee = (loc) => [...byPlace.values()]
+        .sort((a, b) => Math.hypot(a.loc.locX - loc.locX, a.loc.locY - loc.locY) - Math.hypot(b.loc.locX - loc.locX, b.loc.locY - loc.locY))[0]?.price || 0;
+    invoke('GameServer/World/C4SevenSignsDungeonTeleports').DUNGEONS.forEach((dungeon, index) => {
+        const [locX, locY, locZ] = dungeon.inside.destination;
+        const loc = { locX, locY, locZ };
+        places.push({ id: `d-${index}`, label: dungeon.name, name: dungeon.name, loc, price: nearestFee(loc), kind: 'dungeon',
+            custom: true, levels: null, page: 'dungeons' });
     });
     // Two places of one name (the two Neutral Zones): the town whose gatekeeper sends you there
     // tells them apart, else a number.
@@ -208,14 +250,20 @@ function statusRow(actor, state) {
         + `<td width=290 align=right>${state.message ? Html.font(state.message, color) : ''}</td><td width=6></td></tr></table>`;
 }
 
+// Two rows of four page buttons: the client draws a button 83 wide whatever its cell, so eight
+// in one row (664) would not fit the window.
+const PER_ROW = 4;
+
 function pageTabs(activeId) {
-    const width = Math.floor(W / PAGES.length);
-    const cells = PAGES.map((page) => {
+    const width = Math.floor(W / PER_ROW);
+    const button = (page) => {
         const fore = page.id === activeId ? Html.TEXTURE.defaultButtonDown : Html.TEXTURE.defaultButton;
         return `<td width=${width} align=center><button value="${page.label}" action="bypass ${T(`page ${page.id}`)}" width=${Style.BUTTON_WIDTH} height=21 `
             + `back="${Html.TEXTURE.defaultButtonDown}" fore="${fore}"></td>`;
-    }).join('');
-    return `<table width=${W}><tr>${cells}</tr></table>`;
+    };
+    const rows = [];
+    for (let i = 0; i < PAGES.length; i += PER_ROW) rows.push(`<tr>${PAGES.slice(i, i + PER_ROW).map(button).join('')}</tr>`);
+    return `<table width=${W}>${rows.join('')}</table>`;
 }
 
 const kilo = (price) => (price >= 1000 ? `${Math.round(price / 100) / 10}k` : String(price));
@@ -243,6 +291,12 @@ function pageBody(pageId) {
     if (pageId === 'towns') {
         return Style.heading('Towns') + placeList(places.filter((place) => place.kind === 'town').sort((a, b) => a.name.localeCompare(b.name)))
             + Style.heading('Places') + placeList(places.filter((place) => place.kind === 'place').sort((a, b) => a.name.localeCompare(b.name)));
+    }
+    if (pageId === 'dungeons') {
+        // In the C4 order (Sacrifice to the Disciples, the Heretics to the Forbidden Path), easiest first.
+        const dungeons = places.filter((place) => place.kind === 'dungeon').sort((a, b) => Number(a.id.slice(2)) - Number(b.id.slice(2)));
+        return Style.heading('Necropolises') + placeList(dungeons.filter((place) => /Necropolis/.test(place.name)))
+            + Style.heading('Catacombs') + placeList(dungeons.filter((place) => /Catacomb/.test(place.name)));
     }
     const page = PAGES.find((entry) => entry.id === pageId);
     const list = places.filter((place) => place.page === pageId);
