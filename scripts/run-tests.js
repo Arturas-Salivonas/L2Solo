@@ -769,6 +769,7 @@ const tests = [
     'tests/test_bot_skill_capabilities.js',
     'tests/test_bot_target_scorer.js',
     'tests/test_bot_town_travel.js',
+    'tests/test_bot_spot_travel_gatekeeper_routes.js',
     'tests/test_town_chatter.js',
     'tests/test_companion_town_transit.js',
     'tests/test_bot_travel_realism.js',

@@ -45,6 +45,7 @@ It's one mod, `feat/living-bots`, and it keeps growing.
 **They use the world.**
 - Bots pick up items nobody owns: your drops, PK drops, loot left on the ground.
 - Two bots that trust each other share their best hunting spot when they meet in town.
+- **They travel like players.** A bot going to its spot talks to its town gatekeeper and takes one of its real C4 teleports, the one that leaves the least to run (Gludin to Langk Lizardman Dwelling, or Dion first on the way from Giran), then runs the rest; a spot near town it just runs to. Its Scroll of Escape lands in town, not on the spot. Before, the gatekeeper put a bot straight on its spot or beside its party, so a party you killed was back next to you 30 seconds after its town restart; now it comes running from the teleport point about a minute later. The summary line counts the runs (`spotRuns=<arrived>/<sent the old way>`): a run that can't get there (no route, out of time) is still sent the old way.
 
 **They look after each other.**
 - **Rich friends help.** A bot that comes into far more Adena than it needs (an event prize, a lucky drop) gives a share to a clanmate or friend who is struggling: broke, or missing gear for its level. The gift wakes the friend's own shopping plan, so it buys its gear. Both remember it.

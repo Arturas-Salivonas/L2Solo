@@ -10,6 +10,7 @@ const Raid = invoke('GameServer/Bot/AI/BotRaidSafety');
 const Spots = invoke('GameServer/Bot/AI/SpotService');
 const Travel = invoke('GameServer/Bot/AI/BotSpotTravel');
 const nativeTravelStart = Travel.start;
+const nativeTravelTick = Travel.tick;
 const Revival = invoke('GameServer/Bot/AI/PartyRevivalService');
 const Journal = invoke('GameServer/Bot/AI/BotEventJournal');
 const TownTransit = invoke('GameServer/Bot/AI/TownTransitPolicy');
@@ -309,7 +310,16 @@ try {
     assert.strictEqual(completedCasts.length, group.length, 'the whole group retries its return after combat');
     completedCasts.forEach(timer => timer.fn());
     timers.filter(timer => timer.delay === 1000 || timer.delay === Travel.TELEPORT_SETTLE_MS).forEach(timer => timer.fn());
-    assert(group.every(s => s.actor.x === spot.center.locX), 'real travel completion places the entire party on its spot');
+    // Living Bots: the scroll lands in town (as in C4), never on the spot; the party runs from there
+    // (BotSpotTravel spot_run, ticked by the party controller: party_run_to_spot).
+    assert(group.every(s => s.actor.x !== spot.center.locX && s.spotRelocation?.method === 'spot_run'),
+        'the scroll lands in town and the party runs from there');
+    replace(Travel, 'tick', nativeTravelTick);
+    group.forEach(s => tick(s, 43200));
+    assert(group.every(s => s.lastDecision.action === 'party_run_to_spot' && s.actor.moved), 'each member runs on toward the spot');
+    group.forEach(s => { s.actor.x = spot.center.locX; });
+    group.forEach(s => tick(s, 43500));
+    assert(group.every(s => !s.spotRelocation && s.currentSpot === spot), 'the run ends on the spot: the whole party is there');
     replace(World, 'fetchNpcsInRadius', () => [farmMob]);
     leader.nextBackgroundTargetScanAt = 0;
     group.forEach(s => tick(s, 44000));

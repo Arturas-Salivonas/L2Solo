@@ -608,6 +608,8 @@ function walkRouteFailed(session, relocation) {
 function expireTimedOutSpotRelocation(session, bot) {
     const relocation = session.spotRelocation;
     if (!relocation) return false;
+    // Living Bots: a run from a gatekeeper's landing keeps its own time (BotSpotTravel, by its length).
+    if (relocation.method === 'spot_run') return false;
     const startedAt = Number(relocation.startedAt);
     if (!Number.isFinite(startedAt) || Date.now() - startedAt < MAX_SPOT_RELOCATION_MS) return false;
     if (relocation.method === 'town_gatekeeper') {
@@ -632,7 +634,7 @@ function tickSpotRelocation(session, bot) {
     if (!relocation) return false;
     if (relocation.arrivalPending) return true;
     if (expireTimedOutSpotRelocation(session, bot)) return !!session.spotRelocation;
-    if (relocation.method === 'town_gatekeeper') return BotSpotTravel.tick(session, bot);
+    if (relocation.method === 'town_gatekeeper' || relocation.method === 'spot_run') return BotSpotTravel.tick(session, bot);
     if (relocation.method === 'soe_gatekeeper') return true;
 
     // The walk ends by the arrival rule (SpotService.arrivedAt) that "stands on its spot"
