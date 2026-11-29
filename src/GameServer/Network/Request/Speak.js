@@ -122,6 +122,14 @@ function routeClanSpeech(session, data) {
     return invoke('GameServer/Bot/AI/ClanDialogueService').handlePlayerSpeak(session, data);
 }
 
+// The Hordes of Aden event (src/GameServer/Events/Hordes), or null once its folder is removed.
+let hordes;
+function hordesEvent() {
+    if (hordes !== undefined) return hordes;
+    try { hordes = invoke('GameServer/Events/Hordes/Hordes'); } catch { hordes = null; }
+    return hordes;
+}
+
 // Local chat commands (kind 0). Returns true when a command handled the
 // line, false when it is ordinary speech that goes on to the broadcast.
 function dispatchLocalCommand(session, data) {
@@ -129,6 +137,8 @@ function dispatchLocalCommand(session, data) {
         invoke('GameServer/World/Generics/NpcBypasses/NativeMenu').open(session);
         return true;
     }
+    // ".hordes" (branch feat/hordes), only while the event's folder is there.
+    if (hordesEvent()?.command(session, data.text)) return true;
     const ArenaDuelService = invoke('GameServer/World/ArenaDuelService');
     if (String(data.text || '').trim().toLowerCase() === '.go') {
         ArenaDuelService.handleGo(session, data.text);
