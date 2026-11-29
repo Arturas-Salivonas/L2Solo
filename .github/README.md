@@ -102,6 +102,7 @@ Double-click it to open the browser launcher and start the server at your last r
 ## Changelog
 
 ### 2026-11-29
+- **Living Bots:** no more stuck parties: a party formed while its leader rested in town sat there for good (25 bots in one world, some for two days); now the leader walks out to its party or the party goes on without it. The server summary line counts bots that stop moving (`stalled=`) and names the longest one.
 - **Living Bots:** a bot that can wear C but is hours of farming away from a C weapon buys a clearly better D weapon to get by (a level-45 archer swaps its Long Bow for a 1M Gastraphetes), then saves on for C.
 
 ### 2026-11-28
