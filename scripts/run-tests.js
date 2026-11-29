@@ -284,6 +284,7 @@ const tests = [
     'tests/test_boot_life_row_order.js',
     'tests/test_admin_tools.js',
     'tests/test_solo_buffer.js',
+    'tests/test_solo_teleport.js',
     'tests/test_solo_adena.js',
     'tests/test_solo_class.js',
     'tests/test_admin_saved_locations.js',
