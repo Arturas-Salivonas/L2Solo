@@ -242,6 +242,15 @@ function partyIntegrityInvalid(party, members, partySession = {}) {
     return attachedCount < minSize || attachedCount !== declaredMemberIds.length;
 }
 
+// Living Bots: a party step's ground: the spot its leader stands on, else its row's own spot.
+// Read from the leader alone, a leader resting in town (no spot) gave the step no ground:
+// the resolver waited a minute and again, resolving nobody, so the assembly rule never let
+// the absent leader go, and two parties formed with their leaders in town sat for two days
+// (a level-9 leader in Dark Elven Village, its level-5 member waiting in its field).
+function partyGround(spotOf, party, leader) {
+    return spotOf(leader) || (party?.spotId ? spotOf({ spotId: party.spotId }) : null);
+}
+
 function nextDueAt(state = {}, timestamp = Date.now(), partySession = {}, facts = NO_FACTS) {
     const stateDue = Number(state.timing?.nextResolveAt || 0);
     // Shared hunt/review snapshots may have advanced the personal timer.
@@ -1510,7 +1519,7 @@ class ColdSimulationKernel {
                     raidOwner,
                     party,
                     members: partyMembers,
-                    spot: this.raidSpot(this.spotOf(current.state)),
+                    spot: this.raidSpot(partyGround(this.spotOf, party, current.state)),
                     targetNpcId: Number(PartyHuntingTarget.npcId(party, current.state,
                         memberId => this.states.get(Number(memberId))?.state) || 0),
                     invalidReason: purpose.invalidReason
@@ -3264,5 +3273,6 @@ module.exports = {
     lifecycleKind,
     priorityForResult,
     nextDueAt,
+    partyGround,
     partyTransitionProposals
 };

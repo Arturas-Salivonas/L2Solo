@@ -147,7 +147,9 @@ const PopulationStatus = {
         // commandDbErrors: commands that failed on the database, not the bot (a plain retry).
         // swallowed: swallowedText; pathPool, pathCrashes: pathPoolText; packetRefused: packetRefusedText.
         // clanRestarts: clan planning workers started after one failed (ClanPlanningCoordinator), 0 when healthy.
+        // stalled: playing bots nothing has resolved for 30 minutes of uptime (BotLifeState.coldDueSummary), 0 when healthy.
         return `coldDue=${queue.overdue || 0} coldDueAll=${queue.due || 0} coldDueAge=${Math.round((queue.oldestAgeMs || 0) / 1000)}s`
+            + ` stalled=${queue.stalled || 0}`
             + ` noCheckpoint=${worker.checkpointsRefused || 0} stepsRefused=${worker.stepsRefused || 0}`
             + ` botFaults=${failures.faultBackoff || 0}/${failures.faultQuarantined || 0}/${failures.workerFaults || 0}`
             + ` ${this.swallowedText(failures.swallowed)}`

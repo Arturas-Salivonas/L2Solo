@@ -502,6 +502,17 @@ const ENQUEUED_ADVANCE_LIMIT = 4096;
 // A far bot counts as overdue (coldDue) past this: a step takes 2-5 s from
 // its due time to its commit on main (user 2026-10-20).
 const COLD_OVERDUE_MS = 10000;
+// Living Bots: a playing bot (a party member too) that nothing has resolved for STALL_MS of
+// uptime is stalled (coldDueSummary.stalled): a party whose step waited a minute and again,
+// resolving nobody, kept its members' due always ahead, so no overdue count ever named them.
+const STALL_MS = 30 * 60 * 1000;
+const LOADED_AT = Date.now();
+const STALL_IDLE = new Set(['merchant', 'crafting', 'pk_hunting']);
+function stalledSince(state, since) {
+    if (state.phase !== 'cold' || STALL_IDLE.has(state.activity) || !String(state.accountName || '').startsWith('bot_pop_')) return 0;
+    const last = Math.max(Number(state.timing?.lastResolvedAt || 0), Number(state.lastHotAt || state.timing?.lastHotAt || 0));
+    return last > 0 && last < since ? last : 0;
+}
 const enqueuedAdvanceKeys = new Set();
 
 function enqueueEquipmentGoalAdvance(signal) {
@@ -4049,8 +4060,12 @@ const BotLifeState = {
             replans: 0,
             oldestAgeMs: 0,
             // The bot waiting longest: the summary names it when it passes 60 s.
-            oldest: null
+            oldest: null,
+            // Playing bots nothing resolved for STALL_MS of uptime (stalledSince), the longest one named.
+            stalled: 0,
+            stalledOldest: null
         };
+        const stallSince = timestamp - STALL_MS, watching = timestamp - LOADED_AT >= STALL_MS;
 
         const noteOldest = (state, dueAt, ageMs) => {
             if (ageMs <= summary.oldestAgeMs && summary.oldest) return;
@@ -4059,6 +4074,13 @@ const BotLifeState = {
                 dueAt, lastResolvedAt: Number(state.timing?.lastResolvedAt || 0) };
         };
         cache.forEach((state) => {
+            const stalled = watching ? stalledSince(state, stallSince) : 0;
+            if (stalled) {
+                summary.stalled += 1;
+                if (!summary.stalledOldest || stalled < summary.stalledOldest.lastResolvedAt) summary.stalledOldest = {
+                    characterId: state.characterId, name: state.name, activity: state.activity, lastResolvedAt: stalled,
+                    partyId: state.party?.partyId || null };
+            }
             if (state.phase !== 'cold'
                 || state.activity === 'pk_hunting'
                 || state.party?.partyId
@@ -4376,4 +4398,7 @@ BotLifeState.reconcileIncompatibleShieldState = reconcileIncompatibleShieldState
 
 BotLifeState.targetCombatTelemetry = targetCombatTelemetry;
 
+// The stalled rule, for its test (coldDueSummary reads it).
+BotLifeState.stalledSince = stalledSince;
+BotLifeState.STALL_MS = STALL_MS;
 module.exports = BotLifeState;
