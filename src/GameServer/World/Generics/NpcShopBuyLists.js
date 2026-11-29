@@ -1120,6 +1120,18 @@ const NPC_LISTS = {
     7561: ['talkingIslandGrocer']
 };
 
+// C4 shop fix: the items each seller sells in C4 (L2J Lisvus, strict C4) that these C2-seeded lists
+// lacked, at the C4 prices, as one more list per seller after its own: the Ivory Tower's four shops
+// and Tyra in the Dark Elven Village (they sold nothing), the Goddard and Rune weapon traders, the
+// Giran armor dealer, the curse spellbooks of the magic shops and more. Items L2Solo has no
+// template for, boat tickets (no boats) and castle staff stay out; D+ shots stay with crafters.
+const C4_ADDITIONS = require('../../../../data/Npcs/c4_shop_additions.json');
+for (const [npcId, rows] of Object.entries(C4_ADDITIONS)) {
+    const name = `c4Additions${npcId}`;
+    LISTS[name] = rows.map(([selfId, price]) => ({ selfId, price }));
+    NPC_LISTS[npcId] = [...(NPC_LISTS[npcId] || []), name];
+}
+
 const FALLBACKS = {
     grocer: ['grocery'],
     orc_grocer: ['grocery'],
