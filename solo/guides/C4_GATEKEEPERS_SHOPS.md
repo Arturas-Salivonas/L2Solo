@@ -18,7 +18,7 @@ Source: [L2J Lisvus](https://gitlab.com/TheDnR/l2j-lisvus), a strict C4 emulator
 - **Dark Elven Village:** Tyra sold nothing at all.
 - **Goddard and Rune:** the weapon traders sell 77 more weapons each.
 - **Giran:** 36 more armor pieces at Radia, the Heavy Sword at Graham.
-- **Newbie villages:** the armor dealers of Talking Island, the Elven, Dark Elven, Dwarven and Orc villages sell the No-Grade robes beside their fighter armor.
+- **Newbie villages:** the armor dealers of Talking Island, the Elven Village and the Dark Elven Village sell the No-Grade robes beside their fighter armor, as the Orc and Dwarven villages already did (the [starter robes fix](https://github.com/Arturas-Salivonas/L2Solo/blob/fix/starter-village-robes/solo/guides/STARTER_ROBES.md), included here; git skips it if you have it).
 - **Every town:** the magic shops sell Spellbook: Curse: Weakness and Curse: Poison, the grocers Magic Haste Potions and Waking Scrolls; Floran's grocer more jewelry; Giran's grocer the Scroll of Escape: Castle.
 - **Left out:** items L2Solo has no data for, boat tickets (L2Solo has no boats), castle staff, and D-grade and higher shots (in L2Solo those come from crafters).
 - **Bot tables:** the branch carries rebuilt bot tables, so the bots shop and travel with the new lists too.
