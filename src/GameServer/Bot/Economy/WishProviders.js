@@ -38,6 +38,10 @@ const PRODUCER_PRICED = WISH_ROOTS;
 // rounds (the initial evaluation plus three affected re-evaluations).
 const GEAR_ROOTS = 4;
 const GEAR_ROUNDS = 4;
+// Living Bots: a stepping-stone weapon (stepWeapon): one at least STEP_GAIN times the worn one's
+// score, at most STEP_PRICE_SHARE of the owed grade's cheapest weapon, while that one is more
+// than STEP_WAIT_HOURS of income away.
+const STEP_GAIN = 1.25, STEP_PRICE_SHARE = 0.5, STEP_WAIT_HOURS = 3;
 const SOLVER_LIMITS = new Set(['missing_wish_requirement', 'cyclic_wish_network', 'invalid_wish_node', 'wish_network_depth']);
 // The gear a bot is after: its plan's target and the focus of its wishes, the one reading
 // of a review and of a quiet build (EconomyContext).
@@ -53,8 +57,10 @@ const classOf = state => Number(state.stats?.classId || state.classId || 0);
 // buyable: whether a seller offers the item now at a price the wallet pays (a weapon slot's
 // strongest piece of the worn grade reads it); without it the price estimate stands for one.
 // wornGrade: the grade the bot's own level wears (a preparation's state is the next grade's level).
+// cash: whether the wallet pays a cost now (with its reserve), its answer noted for a kept list.
+// quoted: the cost (price and trip fees) of an offer a seller holds now, 0 with none.
 function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisitionAllowed = null, progression = null, exchanges = null,
-    budgetBoundary = null, buyable = null, wornGrade = null) {
+    budgetBoundary = null, buyable = null, wornGrade = null, cash = null, quoted = null) {
     const Data = invoke('GameServer/DataCache');
     const revision = Sources.revision();
     const role = Planner.roleFor(state);
@@ -80,13 +86,24 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
         let affordable = null, above = null, retained = null, exchangeEfficient = null, exchangeStrong = null;
         const cheaper = (a, b) => !b || a.price < b.price || a.price === b.price && a.item.selfId < b.item.selfId;
         const better = (a, b) => !b || a.ratio > b.ratio || a.ratio === b.ratio && cheaper(a, b);
+        // A weapon owed a grade above the graded one worn may take a stepping stone (stepWeapon).
+        const wornRank = owned ? GEAR_RANKS.indexOf(String(owned.etc?.rank || 'none')) : -1;
+        const owed = progression?.required && cash && quoted && Equipment.isWeaponSlot(slot) ? Progression.gapFor(slot, progression) : null;
+        const stepping = !!owed && owed.rank >= 2 && wornRank >= 1 && wornRank < owed.rank;
+        const steps = [], owedIds = [];
+        let believedOwed = 0;
         for (const at of allowed) {
             const item = kit.itemAt(at);
             if (ctx.heldGear && !ctx.heldGear.has(Number(item.selfId))) continue;
-            if (progression?.required && !Progression.priority(item, slot, progression)) continue;
+            if (progression?.required && !Progression.priority(item, slot, progression)) {
+                const rank = GEAR_RANKS.indexOf(String(item.etc?.rank || 'none'));
+                if (stepping && rank >= wornRank && rank < owed.rank && kit.scoreAt(at) >= before * STEP_GAIN) steps.push(at);
+                continue;
+            }
             if (acquisitionAllowed && !acquisitionAllowed(item.selfId)) continue;
             const price = Number(ctx.price(item.selfId));
             if (!(price > 0) || Number(current?.selfId) === Number(item.selfId)) continue;
+            if (stepping) { owedIds.push(Number(item.selfId)); if (!believedOwed || price < believedOwed) believedOwed = price; }
             budgetBoundary?.(price + Number(ctx.refillReserve || 0), price, item.selfId);
             const score = kit.scoreAt(at);
             const row = { item, price, score, ratio: Math.max(0, score - before) / price };
@@ -108,6 +125,31 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
             if (price > budget && cheaper(row, above)) above = row;
         }
         const selected = new Map();
+        // Living Bots: a stepping stone. A bot owing a weapon of a grade above the graded one it
+        // wears weighs nothing below the owed grade, and with the owed weapon far off it hunted
+        // on with the weakest one for hours: a level-45 archer with a Long Bow (D) and 900k saved
+        // for a 4.3M Akat Long Bow (C) while a Gastraphetes (D, about 1.5x its score) sold for 1M.
+        // While the owed grade's cheapest weapon on sale (the believed price when none is) is more
+        // than STEP_WAIT_HOURS of income away, the strongest weapon between the worn grade and the
+        // owed one, STEP_GAIN times the worn one, that a seller offers now for at most
+        // STEP_PRICE_SHARE of that owed weapon and the wallet pays, joins the slot. It serves the
+        // owed weapon's priority (stepPriority): paid now, it comes before the owed weapon it waits
+        // for. Real quotes, not beliefs: a C bow believed at 1.48M that nobody sold made the
+        // wait short and the cap too low for the 1M Gastraphetes.
+        let step = null;
+        if (stepping && steps.length && believedOwed > 0) {
+            let cheapestOwed = 0;
+            for (const id of owedIds) { const cost = quoted(id); if (cost > 0 && (!cheapestOwed || cost < cheapestOwed)) cheapestOwed = cost; }
+            cheapestOwed ||= believedOwed;
+            if (!cash(cheapestOwed - STEP_WAIT_HOURS * Math.max(1, Number(ctx.hunt?.perHour) || 0))) {
+                for (const at of steps.sort((a, b) => kit.scoreAt(b) - kit.scoreAt(a))) {
+                    const item = kit.itemAt(at);
+                    if (acquisitionAllowed && !acquisitionAllowed(item.selfId)) continue;
+                    const cost = quoted(item.selfId);
+                    if (cost > 0 && cost <= cheapestOwed * STEP_PRICE_SHARE && cash(cost)) { step = { item }; break; }
+                }
+            }
+        }
         // A price-efficient representative of every usable rank keeps intermediate
         // purchases in the comparison, even when the wallet covers a higher one.
         // Rank nominates alternatives, never a required next purchase.
@@ -119,7 +161,7 @@ function gearCandidates(state, ctx = null, wornFor = wornReader(state), acquisit
         // bows above it were on sale. Only for a voluntary upgrade: a bot owing a required piece
         // keeps the required order (its ready first-grade weapon first), and a lower grade's
         // piece (a D dagger for a level-53 bot owing its C weapon) took the family from the C one.
-        for (const row of [retained, ...efficientByRank.values(), affordable, above, exchangeEfficient, exchangeStrong, ...(strongByRank?.values() || [])]) if (row) selected.set(Number(row.item.selfId), row.item);
+        for (const row of [retained, step, ...efficientByRank.values(), affordable, above, exchangeEfficient, exchangeStrong, ...(strongByRank?.values() || [])]) if (row) selected.set(Number(row.item.selfId), row.item);
         // the finalists cap of 8, per slot per review.
         if (Diagnostics.active()) {
             Diagnostics.count('cap', 'gear_finalists', 'check');
@@ -961,24 +1003,37 @@ function buildProjection(state, ctx, deps) {
     // enters only through its comparisons: each is noted with its answer.
     // A candidate as the network reads it: its value and gain, and what follows
     // from its item and slot (the preparation's C piece starts later).
+    // Living Bots: a stepping-stone weapon (gearCandidates) serves the owed weapon's priority: under
+    // a required order no other weapon below the owed grade reaches the candidates.
+    const stepPriority = (item, slot) => {
+        if (!progression.required || !Equipment.isWeaponSlot(slot)) return 0;
+        const owed = Progression.gapFor(slot, progression), rank = GEAR_RANKS.indexOf(String(item.etc?.rank || 'none'));
+        return owed && owed.rank >= 2 && rank >= 1 && rank < owed.rank ? positive(owed.priority) : 0;
+    };
     const candidateFor = (item, slot, value, gain) => {
         const early = !!preparation && item.etc?.rank === 'c';
         return { item, slot, value, gain, notBeforeHours: early ? horizon : 0,
             horizonHours: early ? horizon + futureHorizon : horizon,
             firstWeaponGrade: Equipment.isWeaponSlot(slot) && Progression.gapFor(slot, progression)?.rank === 1
                 && Progression.gapFor(slot, progression)?.priority === 3,
-            progressionPriority: Progression.priority(item, slot, progression) };
+            progressionPriority: Progression.priority(item, slot, progression) || stepPriority(item, slot) };
     };
     const budgetNow = () => Math.max(0, Number(ctx.wallet ?? Funding.budget(state)) - Number(ctx.refillReserve || 0));
     const cashHolds = cost => cost <= Math.max(0, state.adena - ctx.refillReserve);
     // A seller offers the item now and the wallet pays it with the trip (the comparison
     // noted as acquisitionAllowed notes its own).
-    const buyableNow = id => {
+    const cashNow = cost => {
+        const holds = cashHolds(cost);
+        gearCapture?.cash(cost, cost + positive(ctx.refillReserve), holds);
+        return holds;
+    };
+    const quotedNow = id => {
         const offer = observedPurchase(id);
-        if (!offer || !(offer.availableUnits >= 1)) return false;
-        const cost = offer.price + offer.tripFees;
-        gearCapture?.cash(cost, cost + positive(ctx.refillReserve), cashHolds(cost));
-        return cashHolds(cost);
+        return offer && offer.availableUnits >= 1 ? positive(offer.price) + positive(offer.tripFees) : 0;
+    };
+    const buyableNow = id => {
+        const cost = quotedNow(id);
+        return cost > 0 && cashNow(cost);
     };
     const Kept = Object.hasOwn(deps, 'keptGear') ? need('./KeptGearCandidates') : null;
     // What the weighing reads of a bot (or of the preparation it plans for):
@@ -1072,7 +1127,7 @@ function buildProjection(state, ctx, deps) {
         let weighed = false;
         try {
             for (const [slot, items] of gearCandidates(planningState, ctx, wornFor, acquisitionAllowed, progression, luxury, budgetBoundary,
-                buyableNow, Planner.gradeForLevel(state.level))) for (const item of items) {
+                buyableNow, Planner.gradeForLevel(state.level), cashNow, quotedNow)) for (const item of items) {
                 if (!Planner.considerable(item, planningState, Planner.roleFor(planningState),
                     Progression.marketOnly?.(state, item, progression) && acquisitionAllowed(item.selfId) ? Planner.gradeForLevel(state.level) : acquisitionRank)) continue;
                 const current = replacementWorn(wornFor, slot);
@@ -1088,7 +1143,7 @@ function buildProjection(state, ctx, deps) {
                     hours: benefitHorizon, understanding: ctx.persona.understanding, assertiveness: trait(ctx.persona, 'assertiveness'),
                     caution: trait(ctx.persona, 'caution'), nextBuyerUse: price(item.selfId) * Math.min(1, gain.attack + gain.defence),
                     npcFloor: ctx.buyback(item.selfId) });
-                const value = Math.max(Progression.priority(item, slot, progression) ? 1 : 0, (gain.attack + gain.defence * ctx.deathHours) * benefitHorizon
+                const value = Math.max(Progression.priority(item, slot, progression) || stepPriority(item, slot) ? 1 : 0, (gain.attack + gain.defence * ctx.deathHours) * benefitHorizon
                     + (ctx.hunt.perHour > 0 ? (future - currentPrice) / ctx.hunt.perHour : 0));
                 if (!(value > 0) || !(price(item.selfId) > 0)) continue;
                 candidates.push(candidateFor(item, slot, value, gain));
