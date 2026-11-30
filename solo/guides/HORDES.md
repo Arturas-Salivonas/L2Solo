@@ -1,5 +1,7 @@
 # Hordes of Aden (L2Solo mod, first playable version)
 
+> **Archived 30 Nov 2026.** Played once on the owner's server: it felt slow and dull, so it is out of the `solo` branch. This branch keeps it as it was, in case it comes back reworked (more happening sooner, a faster ramp).
+
 A survivors-style run for [L2Solo](https://github.com/pmbstyle/L2Solo): you alone in the Coliseum against a horde that keeps growing. Kill, collect Seal Stones, pick relics, survive 10 minutes.
 
 ## How to play
