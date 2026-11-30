@@ -105,8 +105,10 @@ Double-click it to open the browser launcher and start the server at your last r
 
 ## Changelog
 
+### 2026-11-30
+- **Hordes of Aden archived:** the survivors-style event is out of solo (it felt slow and dull in play). The branch `feat/hordes` keeps it, with its guide, in case it comes back reworked.
+
 ### 2026-11-29
-- **Hordes of Aden (first playable version):** `.hordes` starts a survivors-style run in the Coliseum: growing waves, an elite every 75 s, a boss at minute 5, Seal Stones that fly to you and a relic pick each run level; survive 10 minutes. It gives and costs nothing outside the run; `[Hordes] enabled = false` turns it off.
 - **Living Bots:** bots travel to their spot like players: their town gatekeeper's real C4 teleport (Gludin to Langk Lizardman Dwelling), then on foot; a Scroll of Escape lands in town. Before, a party you killed was teleported back beside you 30 seconds after its town restart; now it comes running from the teleport point about a minute later. The summary line counts the runs (`spotRuns=`).
 - **Solo Helper:** a Teleport tab on Alt+B with every C4 gatekeeper destination: towns and places, and the hunting grounds by recommended level, the page for your level first; Cruma Tower and Antharas' Lair too, and a Catacombs page with all 8 necropolises and 6 catacombs, each at its Ziggurat gatekeeper. The buffer gets its Remove back (in red under each active buff) and loses the level lines under the names.
 - **Mod patches:** `git apply` with `--exclude="solo/guides/*"`: the Last Hero patch carries its guide's screenshots, which a patch can't rebuild, so a fresh patch install stopped on them. The Last Hero guide also says how to update an older install.

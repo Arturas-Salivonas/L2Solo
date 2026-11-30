@@ -185,10 +185,6 @@ function npcDied(session, actor, npc) {
     // until its last-event timeout, as Lisvus clientStopAutoAttack does.
     killEffect('kill.attack_end', () => actor.automation.abortAll(actor));
 
-    // An event's own monster (npc.eventSpawn: the Hordes of Aden run) ends here: its corpse
-    // decays (removeNpc above), and no XP, SP, quest or clan credit follows.
-    if (npc.eventSpawn === true) return;
-
     if (actor.isDead()) return;
 
     // Death is the authoritative end of the encounter. Let the bot that

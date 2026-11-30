@@ -51,8 +51,7 @@ function removeNpc(session, npc) {
 
     // The drops are a consequence of the kill (killEffect): a bad drop row is counted, the
     // corpse still decays (registered above) and the kill's other rewards still run.
-    // An event's own monster (npc.eventSpawn: the Hordes of Aden run) drops nothing.
-    if (npc.eventSpawn !== true) killEffect('kill.drops', () => this.npcRewards(session, npc));
+    killEffect('kill.drops', () => this.npcRewards(session, npc));
 }
 
 module.exports = removeNpc;
